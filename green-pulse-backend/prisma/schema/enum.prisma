@@ -1,0 +1,37 @@
+enum Role{
+  MEMBER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus{
+  ACTIVE
+  BLOCKED
+  DELETED
+}
+
+enum Gender{
+  MALE
+  FEMALE
+  OTHERS
+}
+
+enum ChallengeStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}

@@ -1,0 +1,1571 @@
+// src/app.ts
+import express7 from "express";
+
+// src/module/medicine/medicine.route.ts
+import express from "express";
+
+// src/lib/prisma.ts
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+
+// src/generated/client.ts
+import * as path from "path";
+import { fileURLToPath } from "url";
+
+// src/generated/internal/class.ts
+import * as runtime from "@prisma/client/runtime/client";
+var config = {
+  "previewFeatures": [],
+  "clientVersion": "7.4.1",
+  "engineVersion": "55ae170b1ced7fc6ed07a15f110549408c501bb3",
+  "activeProvider": "postgresql",
+  "inlineSchema": 'generator client {\n  provider = "prisma-client"\n  output   = "../src/generated"\n}\n\ndatasource db {\n  provider = "postgresql"\n}\n\nenum Role {\n  CUSTOMER\n  SELLER\n  ADMIN\n}\n\nenum PaymentStatus {\n  PAID\n  UNPAID\n  CANCELLED\n}\n\nenum Rating {\n  ONE\n  TWO\n  THREE\n  FOUR\n  FIVE\n}\n\nenum OrderStatus {\n  PENDING\n  CONFIRMED\n  PROCESSING\n  SHIPPED\n  DELIVERED\n  CANCELLED\n}\n\nmodel Category {\n  id           String     @id @default(uuid())\n  medicines    Medicine[]\n  categoryName String     @unique\n  description  String?\n\n  @@map("categories")\n}\n\nmodel Medicine {\n  id           String   @id @default(uuid())\n  name         String   @unique\n  price        Int\n  stock        Int\n  categoryId   String\n  category     Category @relation(fields: [categoryId], references: [id])\n  categoryName String\n  orders       Order[]\n  reviews      Review[]\n  cart         Cart[]\n\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  @@map("medicines")\n}\n\nmodel Order {\n  id          String @id @default(uuid())\n  totalAmount Int\n  quantity    Int\n  userId      String\n\n  medicineId String\n  medicine   Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)\n\n  addressId String\n  address   Address @relation(fields: [addressId], references: [id])\n\n  orderStatus   OrderStatus   @default(PENDING)\n  paymentStatus PaymentStatus @default(UNPAID)\n  createdAt     DateTime      @default(now())\n\n  payment Payment?\n\n  @@map("orders")\n}\n\nmodel Payment {\n  id            String        @id @default(uuid(7))\n  amount        Float\n  transactionId String        @unique @db.Uuid()\n  stripeEventId String?       @unique\n  status        PaymentStatus @default(UNPAID)\n\n  orderId String @unique\n  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)\n  userId  String\n  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  @@index([transactionId])\n  @@map("payments")\n}\n\nmodel Address {\n  id String @id @default(uuid())\n\n  fullName String\n  phone    String\n  city     String\n\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  userId String @unique\n  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  orders Order[]\n\n  @@map("address")\n}\n\nmodel Cart {\n  id     String @id @default(uuid())\n  userId String\n  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  medicineId String\n  medicine   Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)\n\n  quantity  Int      @default(1)\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  @@unique([userId, medicineId])\n  @@map("carts")\n}\n\nmodel Review {\n  id          String   @id @default(uuid())\n  userId      String\n  medicineId  String\n  medicine    Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)\n  rating      Rating?\n  description String\n\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n\n  @@map("reviews")\n}\n\nmodel User {\n  id            String    @id\n  name          String\n  email         String\n  emailVerified Boolean   @default(false)\n  image         String?\n  createdAt     DateTime  @default(now())\n  updatedAt     DateTime  @updatedAt\n  sessions      Session[]\n  accounts      Account[]\n  cart          Cart[]\n  address       Address?\n\n  role String? @default("CUSTOMER")\n\n  userStatus String? @default("APPROVED")\n\n  payments Payment[]\n\n  @@unique([email])\n  @@map("user")\n}\n\nmodel Session {\n  id        String   @id\n  expiresAt DateTime\n  token     String\n  createdAt DateTime @default(now())\n  updatedAt DateTime @updatedAt\n  ipAddress String?\n  userAgent String?\n  userId    String\n  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)\n\n  @@unique([token])\n  @@index([userId])\n  @@map("session")\n}\n\nmodel Account {\n  id                    String    @id\n  accountId             String\n  providerId            String\n  userId                String\n  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)\n  accessToken           String?\n  refreshToken          String?\n  idToken               String?\n  accessTokenExpiresAt  DateTime?\n  refreshTokenExpiresAt DateTime?\n  scope                 String?\n  password              String?\n  createdAt             DateTime  @default(now())\n  updatedAt             DateTime  @updatedAt\n\n  @@index([userId])\n  @@map("account")\n}\n\nmodel Verification {\n  id         String   @id\n  identifier String\n  value      String\n  expiresAt  DateTime\n  createdAt  DateTime @default(now())\n  updatedAt  DateTime @updatedAt\n\n  @@index([identifier])\n  @@map("verification")\n}\n',
+  "runtimeDataModel": {
+    "models": {},
+    "enums": {},
+    "types": {}
+  },
+  "parameterizationSchema": {
+    "strings": [],
+    "graph": ""
+  }
+};
+config.runtimeDataModel = JSON.parse('{"models":{"Category":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"medicines","kind":"object","type":"Medicine","relationName":"CategoryToMedicine"},{"name":"categoryName","kind":"scalar","type":"String"},{"name":"description","kind":"scalar","type":"String"}],"dbName":"categories"},"Medicine":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"name","kind":"scalar","type":"String"},{"name":"price","kind":"scalar","type":"Int"},{"name":"stock","kind":"scalar","type":"Int"},{"name":"categoryId","kind":"scalar","type":"String"},{"name":"category","kind":"object","type":"Category","relationName":"CategoryToMedicine"},{"name":"categoryName","kind":"scalar","type":"String"},{"name":"orders","kind":"object","type":"Order","relationName":"MedicineToOrder"},{"name":"reviews","kind":"object","type":"Review","relationName":"MedicineToReview"},{"name":"cart","kind":"object","type":"Cart","relationName":"CartToMedicine"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"}],"dbName":"medicines"},"Order":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"totalAmount","kind":"scalar","type":"Int"},{"name":"quantity","kind":"scalar","type":"Int"},{"name":"userId","kind":"scalar","type":"String"},{"name":"medicineId","kind":"scalar","type":"String"},{"name":"medicine","kind":"object","type":"Medicine","relationName":"MedicineToOrder"},{"name":"addressId","kind":"scalar","type":"String"},{"name":"address","kind":"object","type":"Address","relationName":"AddressToOrder"},{"name":"orderStatus","kind":"enum","type":"OrderStatus"},{"name":"paymentStatus","kind":"enum","type":"PaymentStatus"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"payment","kind":"object","type":"Payment","relationName":"OrderToPayment"}],"dbName":"orders"},"Payment":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"amount","kind":"scalar","type":"Float"},{"name":"transactionId","kind":"scalar","type":"String"},{"name":"stripeEventId","kind":"scalar","type":"String"},{"name":"status","kind":"enum","type":"PaymentStatus"},{"name":"orderId","kind":"scalar","type":"String"},{"name":"order","kind":"object","type":"Order","relationName":"OrderToPayment"},{"name":"userId","kind":"scalar","type":"String"},{"name":"user","kind":"object","type":"User","relationName":"PaymentToUser"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"}],"dbName":"payments"},"Address":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"fullName","kind":"scalar","type":"String"},{"name":"phone","kind":"scalar","type":"String"},{"name":"city","kind":"scalar","type":"String"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"},{"name":"userId","kind":"scalar","type":"String"},{"name":"user","kind":"object","type":"User","relationName":"AddressToUser"},{"name":"orders","kind":"object","type":"Order","relationName":"AddressToOrder"}],"dbName":"address"},"Cart":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"userId","kind":"scalar","type":"String"},{"name":"user","kind":"object","type":"User","relationName":"CartToUser"},{"name":"medicineId","kind":"scalar","type":"String"},{"name":"medicine","kind":"object","type":"Medicine","relationName":"CartToMedicine"},{"name":"quantity","kind":"scalar","type":"Int"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"}],"dbName":"carts"},"Review":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"userId","kind":"scalar","type":"String"},{"name":"medicineId","kind":"scalar","type":"String"},{"name":"medicine","kind":"object","type":"Medicine","relationName":"MedicineToReview"},{"name":"rating","kind":"enum","type":"Rating"},{"name":"description","kind":"scalar","type":"String"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"}],"dbName":"reviews"},"User":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"name","kind":"scalar","type":"String"},{"name":"email","kind":"scalar","type":"String"},{"name":"emailVerified","kind":"scalar","type":"Boolean"},{"name":"image","kind":"scalar","type":"String"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"},{"name":"sessions","kind":"object","type":"Session","relationName":"SessionToUser"},{"name":"accounts","kind":"object","type":"Account","relationName":"AccountToUser"},{"name":"cart","kind":"object","type":"Cart","relationName":"CartToUser"},{"name":"address","kind":"object","type":"Address","relationName":"AddressToUser"},{"name":"role","kind":"scalar","type":"String"},{"name":"userStatus","kind":"scalar","type":"String"},{"name":"payments","kind":"object","type":"Payment","relationName":"PaymentToUser"}],"dbName":"user"},"Session":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"expiresAt","kind":"scalar","type":"DateTime"},{"name":"token","kind":"scalar","type":"String"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"},{"name":"ipAddress","kind":"scalar","type":"String"},{"name":"userAgent","kind":"scalar","type":"String"},{"name":"userId","kind":"scalar","type":"String"},{"name":"user","kind":"object","type":"User","relationName":"SessionToUser"}],"dbName":"session"},"Account":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"accountId","kind":"scalar","type":"String"},{"name":"providerId","kind":"scalar","type":"String"},{"name":"userId","kind":"scalar","type":"String"},{"name":"user","kind":"object","type":"User","relationName":"AccountToUser"},{"name":"accessToken","kind":"scalar","type":"String"},{"name":"refreshToken","kind":"scalar","type":"String"},{"name":"idToken","kind":"scalar","type":"String"},{"name":"accessTokenExpiresAt","kind":"scalar","type":"DateTime"},{"name":"refreshTokenExpiresAt","kind":"scalar","type":"DateTime"},{"name":"scope","kind":"scalar","type":"String"},{"name":"password","kind":"scalar","type":"String"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"}],"dbName":"account"},"Verification":{"fields":[{"name":"id","kind":"scalar","type":"String"},{"name":"identifier","kind":"scalar","type":"String"},{"name":"value","kind":"scalar","type":"String"},{"name":"expiresAt","kind":"scalar","type":"DateTime"},{"name":"createdAt","kind":"scalar","type":"DateTime"},{"name":"updatedAt","kind":"scalar","type":"DateTime"}],"dbName":"verification"}},"enums":{},"types":{}}');
+config.parameterizationSchema = {
+  strings: JSON.parse('["where","orderBy","cursor","category","medicine","user","sessions","accounts","cart","address","order","payments","_count","orders","payment","reviews","medicines","Category.findUnique","Category.findUniqueOrThrow","Category.findFirst","Category.findFirstOrThrow","Category.findMany","data","Category.createOne","Category.createMany","Category.createManyAndReturn","Category.updateOne","Category.updateMany","Category.updateManyAndReturn","create","update","Category.upsertOne","Category.deleteOne","Category.deleteMany","having","_min","_max","Category.groupBy","Category.aggregate","Medicine.findUnique","Medicine.findUniqueOrThrow","Medicine.findFirst","Medicine.findFirstOrThrow","Medicine.findMany","Medicine.createOne","Medicine.createMany","Medicine.createManyAndReturn","Medicine.updateOne","Medicine.updateMany","Medicine.updateManyAndReturn","Medicine.upsertOne","Medicine.deleteOne","Medicine.deleteMany","_avg","_sum","Medicine.groupBy","Medicine.aggregate","Order.findUnique","Order.findUniqueOrThrow","Order.findFirst","Order.findFirstOrThrow","Order.findMany","Order.createOne","Order.createMany","Order.createManyAndReturn","Order.updateOne","Order.updateMany","Order.updateManyAndReturn","Order.upsertOne","Order.deleteOne","Order.deleteMany","Order.groupBy","Order.aggregate","Payment.findUnique","Payment.findUniqueOrThrow","Payment.findFirst","Payment.findFirstOrThrow","Payment.findMany","Payment.createOne","Payment.createMany","Payment.createManyAndReturn","Payment.updateOne","Payment.updateMany","Payment.updateManyAndReturn","Payment.upsertOne","Payment.deleteOne","Payment.deleteMany","Payment.groupBy","Payment.aggregate","Address.findUnique","Address.findUniqueOrThrow","Address.findFirst","Address.findFirstOrThrow","Address.findMany","Address.createOne","Address.createMany","Address.createManyAndReturn","Address.updateOne","Address.updateMany","Address.updateManyAndReturn","Address.upsertOne","Address.deleteOne","Address.deleteMany","Address.groupBy","Address.aggregate","Cart.findUnique","Cart.findUniqueOrThrow","Cart.findFirst","Cart.findFirstOrThrow","Cart.findMany","Cart.createOne","Cart.createMany","Cart.createManyAndReturn","Cart.updateOne","Cart.updateMany","Cart.updateManyAndReturn","Cart.upsertOne","Cart.deleteOne","Cart.deleteMany","Cart.groupBy","Cart.aggregate","Review.findUnique","Review.findUniqueOrThrow","Review.findFirst","Review.findFirstOrThrow","Review.findMany","Review.createOne","Review.createMany","Review.createManyAndReturn","Review.updateOne","Review.updateMany","Review.updateManyAndReturn","Review.upsertOne","Review.deleteOne","Review.deleteMany","Review.groupBy","Review.aggregate","User.findUnique","User.findUniqueOrThrow","User.findFirst","User.findFirstOrThrow","User.findMany","User.createOne","User.createMany","User.createManyAndReturn","User.updateOne","User.updateMany","User.updateManyAndReturn","User.upsertOne","User.deleteOne","User.deleteMany","User.groupBy","User.aggregate","Session.findUnique","Session.findUniqueOrThrow","Session.findFirst","Session.findFirstOrThrow","Session.findMany","Session.createOne","Session.createMany","Session.createManyAndReturn","Session.updateOne","Session.updateMany","Session.updateManyAndReturn","Session.upsertOne","Session.deleteOne","Session.deleteMany","Session.groupBy","Session.aggregate","Account.findUnique","Account.findUniqueOrThrow","Account.findFirst","Account.findFirstOrThrow","Account.findMany","Account.createOne","Account.createMany","Account.createManyAndReturn","Account.updateOne","Account.updateMany","Account.updateManyAndReturn","Account.upsertOne","Account.deleteOne","Account.deleteMany","Account.groupBy","Account.aggregate","Verification.findUnique","Verification.findUniqueOrThrow","Verification.findFirst","Verification.findFirstOrThrow","Verification.findMany","Verification.createOne","Verification.createMany","Verification.createManyAndReturn","Verification.updateOne","Verification.updateMany","Verification.updateManyAndReturn","Verification.upsertOne","Verification.deleteOne","Verification.deleteMany","Verification.groupBy","Verification.aggregate","AND","OR","NOT","id","identifier","value","expiresAt","createdAt","updatedAt","equals","in","notIn","lt","lte","gt","gte","not","contains","startsWith","endsWith","accountId","providerId","userId","accessToken","refreshToken","idToken","accessTokenExpiresAt","refreshTokenExpiresAt","scope","password","token","ipAddress","userAgent","name","email","emailVerified","image","role","userStatus","every","some","none","medicineId","Rating","rating","description","quantity","fullName","phone","city","amount","transactionId","stripeEventId","PaymentStatus","status","orderId","totalAmount","addressId","OrderStatus","orderStatus","paymentStatus","price","stock","categoryId","categoryName","userId_medicineId","is","isNot","connectOrCreate","upsert","createMany","set","disconnect","delete","connect","updateMany","deleteMany","increment","decrement","multiply","divide"]'),
+  graph: "lgVlsAEHEAAA4wIAIMkBAADiAgAwygEAAC4AEMsBAADiAgAwzAEBAAAAAfYBAQDCAgAhiQIBAAAAAQEAAAABACAPAwAA-AIAIAgAAMUCACANAADTAgAgDwAA-QIAIMkBAAD3AgAwygEAAAMAEMsBAAD3AgAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh6gEBALECACGGAgIA7wIAIYcCAgDvAgAhiAIBALECACGJAgEAsQIAIQQDAADVBAAgCAAA8gMAIA0AAIgEACAPAADWBAAgDwMAAPgCACAIAADFAgAgDQAA0wIAIA8AAPkCACDJAQAA9wIAMMoBAAADABDLAQAA9wIAMMwBAQAAAAHQAUAAsgIAIdEBQACyAgAh6gEBAAAAAYYCAgDvAgAhhwICAO8CACGIAgEAsQIAIYkCAQCxAgAhAwAAAAMAIAEAAAQAMAIAAAUAIA8EAADmAgAgCQAA9QIAIA4AAPYCACDJAQAA8wIAMMoBAAAHABDLAQAA8wIAMMwBAQCxAgAh0AFAALICACHfAQEAsQIAIfMBAQCxAgAh9wECAO8CACGBAgIA7wIAIYICAQCxAgAhhAIAAPQChAIihQIAAOkC_wEiAwQAANIEACAJAADzAwAgDgAA1AQAIA8EAADmAgAgCQAA9QIAIA4AAPYCACDJAQAA8wIAMMoBAAAHABDLAQAA8wIAMMwBAQAAAAHQAUAAsgIAId8BAQCxAgAh8wEBALECACH3AQIA7wIAIYECAgDvAgAhggIBALECACGEAgAA9AKEAiKFAgAA6QL_ASIDAAAABwAgAQAACAAwAgAACQAgDAUAANICACDJAQAA8gIAMMoBAAALABDLAQAA8gIAMMwBAQCxAgAhzwFAALICACHQAUAAsgIAIdEBQACyAgAh3wEBALECACHnAQEAsQIAIegBAQDCAgAh6QEBAMICACEDBQAAhwQAIOgBAAD_AgAg6QEAAP8CACAMBQAA0gIAIMkBAADyAgAwygEAAAsAEMsBAADyAgAwzAEBAAAAAc8BQACyAgAh0AFAALICACHRAUAAsgIAId8BAQCxAgAh5wEBAAAAAegBAQDCAgAh6QEBAMICACEDAAAACwAgAQAADAAwAgAADQAgEQUAANICACDJAQAA8AIAMMoBAAAPABDLAQAA8AIAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAId0BAQCxAgAh3gEBALECACHfAQEAsQIAIeABAQDCAgAh4QEBAMICACHiAQEAwgIAIeMBQADxAgAh5AFAAPECACHlAQEAwgIAIeYBAQDCAgAhCAUAAIcEACDgAQAA_wIAIOEBAAD_AgAg4gEAAP8CACDjAQAA_wIAIOQBAAD_AgAg5QEAAP8CACDmAQAA_wIAIBEFAADSAgAgyQEAAPACADDKAQAADwAQywEAAPACADDMAQEAAAAB0AFAALICACHRAUAAsgIAId0BAQCxAgAh3gEBALECACHfAQEAsQIAIeABAQDCAgAh4QEBAMICACHiAQEAwgIAIeMBQADxAgAh5AFAAPECACHlAQEAwgIAIeYBAQDCAgAhAwAAAA8AIAEAABAAMAIAABEAIAsEAADmAgAgBQAA0gIAIMkBAADuAgAwygEAABMAEMsBAADuAgAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh3wEBALECACHzAQEAsQIAIfcBAgDvAgAhAgQAANIEACAFAACHBAAgDAQAAOYCACAFAADSAgAgyQEAAO4CADDKAQAAEwAQywEAAO4CADDMAQEAAAAB0AFAALICACHRAUAAsgIAId8BAQCxAgAh8wEBALECACH3AQIA7wIAIYoCAADtAgAgAwAAABMAIAEAABQAMAIAABUAIAwFAADSAgAgDQAA0wIAIMkBAADRAgAwygEAABcAEMsBAADRAgAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh3wEBALECACH4AQEAsQIAIfkBAQCxAgAh-gEBALECACEBAAAAFwAgDgUAANICACAKAADqAgAgyQEAAOcCADDKAQAAGQAQywEAAOcCADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfsBCADoAgAh_AEBAOsCACH9AQEAwgIAIf8BAADpAv8BIoACAQCxAgAhAwUAAIcEACAKAADTBAAg_QEAAP8CACAOBQAA0gIAIAoAAOoCACDJAQAA5wIAMMoBAAAZABDLAQAA5wIAMMwBAQAAAAHQAUAAsgIAIdEBQACyAgAh3wEBALECACH7AQgA6AIAIfwBAQAAAAH9AQEAAAAB_wEAAOkC_wEigAIBAAAAAQMAAAAZACABAAAaADACAAAbACABAAAACwAgAQAAAA8AIAEAAAATACABAAAAGQAgAwAAAAcAIAEAAAgAMAIAAAkAIAEAAAAHACABAAAAGQAgCwQAAOYCACDJAQAA5AIAMMoBAAAkABDLAQAA5AIAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAId8BAQCxAgAh8wEBALECACH1AQAA5QL1ASP2AQEAsQIAIQIEAADSBAAg9QEAAP8CACALBAAA5gIAIMkBAADkAgAwygEAACQAEMsBAADkAgAwzAEBAAAAAdABQACyAgAh0QFAALICACHfAQEAsQIAIfMBAQCxAgAh9QEAAOUC9QEj9gEBALECACEDAAAAJAAgAQAAJQAwAgAAJgAgAwAAABMAIAEAABQAMAIAABUAIAEAAAAHACABAAAAJAAgAQAAABMAIAEAAAADACABAAAAAQAgBxAAAOMCACDJAQAA4gIAMMoBAAAuABDLAQAA4gIAMMwBAQCxAgAh9gEBAMICACGJAgEAsQIAIQIQAADRBAAg9gEAAP8CACADAAAALgAgAQAALwAwAgAAAQAgAwAAAC4AIAEAAC8AMAIAAAEAIAMAAAAuACABAAAvADACAAABACAEEAAA0AQAIMwBAQAAAAH2AQEAAAABiQIBAAAAAQEWAAAzACADzAEBAAAAAfYBAQAAAAGJAgEAAAABARYAADUAMAEWAAA1ADAEEAAAwwQAIMwBAQD9AgAh9gEBAIMDACGJAgEA_QIAIQIAAAABACAWAAA4ACADzAEBAP0CACH2AQEAgwMAIYkCAQD9AgAhAgAAAC4AIBYAADoAIAIAAAAuACAWAAA6ACADAAAAAQAgHQAAMwAgHgAAOAAgAQAAAAEAIAEAAAAuACAEDAAAwAQAICMAAMIEACAkAADBBAAg9gEAAP8CACAGyQEAAOECADDKAQAAQQAQywEAAOECADDMAQEAqQIAIfYBAQC0AgAhiQIBAKkCACEDAAAALgAgAQAAQAAwIgAAQQAgAwAAAC4AIAEAAC8AMAIAAAEAIAEAAAAFACABAAAABQAgAwAAAAMAIAEAAAQAMAIAAAUAIAMAAAADACABAAAEADACAAAFACADAAAAAwAgAQAABAAwAgAABQAgDAMAALwEACAIAAC_BAAgDQAAvQQAIA8AAL4EACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAABhgICAAAAAYcCAgAAAAGIAgEAAAABiQIBAAAAAQEWAABJACAIzAEBAAAAAdABQAAAAAHRAUAAAAAB6gEBAAAAAYYCAgAAAAGHAgIAAAABiAIBAAAAAYkCAQAAAAEBFgAASwAwARYAAEsAMAwDAACaBAAgCAAAnQQAIA0AAJsEACAPAACcBAAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh6gEBAP0CACGGAgIAtQMAIYcCAgC1AwAhiAIBAP0CACGJAgEA_QIAIQIAAAAFACAWAABOACAIzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh6gEBAP0CACGGAgIAtQMAIYcCAgC1AwAhiAIBAP0CACGJAgEA_QIAIQIAAAADACAWAABQACACAAAAAwAgFgAAUAAgAwAAAAUAIB0AAEkAIB4AAE4AIAEAAAAFACABAAAAAwAgBQwAAJUEACAjAACYBAAgJAAAlwQAIDUAAJYEACA2AACZBAAgC8kBAADgAgAwygEAAFcAEMsBAADgAgAwzAEBAKkCACHQAUAAqgIAIdEBQACqAgAh6gEBAKkCACGGAgIAzQIAIYcCAgDNAgAhiAIBAKkCACGJAgEAqQIAIQMAAAADACABAABWADAiAABXACADAAAAAwAgAQAABAAwAgAABQAgAQAAAAkAIAEAAAAJACADAAAABwAgAQAACAAwAgAACQAgAwAAAAcAIAEAAAgAMAIAAAkAIAMAAAAHACABAAAIADACAAAJACAMBAAAwgMAIAkAAJQEACAOAADDAwAgzAEBAAAAAdABQAAAAAHfAQEAAAAB8wEBAAAAAfcBAgAAAAGBAgIAAAABggIBAAAAAYQCAAAAhAIChQIAAAD_AQIBFgAAXwAgCcwBAQAAAAHQAUAAAAAB3wEBAAAAAfMBAQAAAAH3AQIAAAABgQICAAAAAYICAQAAAAGEAgAAAIQCAoUCAAAA_wECARYAAGEAMAEWAABhADAMBAAAuAMAIAkAAJMEACAOAAC5AwAgzAEBAP0CACHQAUAA_gIAId8BAQD9AgAh8wEBAP0CACH3AQIAtQMAIYECAgC1AwAhggIBAP0CACGEAgAAtgOEAiKFAgAAoAP_ASICAAAACQAgFgAAZAAgCcwBAQD9AgAh0AFAAP4CACHfAQEA_QIAIfMBAQD9AgAh9wECALUDACGBAgIAtQMAIYICAQD9AgAhhAIAALYDhAIihQIAAKAD_wEiAgAAAAcAIBYAAGYAIAIAAAAHACAWAABmACADAAAACQAgHQAAXwAgHgAAZAAgAQAAAAkAIAEAAAAHACAFDAAAjgQAICMAAJEEACAkAACQBAAgNQAAjwQAIDYAAJIEACAMyQEAANwCADDKAQAAbQAQywEAANwCADDMAQEAqQIAIdABQACqAgAh3wEBAKkCACHzAQEAqQIAIfcBAgDNAgAhgQICAM0CACGCAgEAqQIAIYQCAADdAoQCIoUCAADXAv8BIgMAAAAHACABAABsADAiAABtACADAAAABwAgAQAACAAwAgAACQAgAQAAABsAIAEAAAAbACADAAAAGQAgAQAAGgAwAgAAGwAgAwAAABkAIAEAABoAMAIAABsAIAMAAAAZACABAAAaADACAAAbACALBQAAwAMAIAoAAKQDACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB-wEIAAAAAfwBAQAAAAH9AQEAAAAB_wEAAAD_AQKAAgEAAAABARYAAHUAIAnMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB-wEIAAAAAfwBAQAAAAH9AQEAAAAB_wEAAAD_AQKAAgEAAAABARYAAHcAMAEWAAB3ADALBQAAvwMAIAoAAKIDACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfsBCACfAwAh_AEBAP0CACH9AQEAgwMAIf8BAACgA_8BIoACAQD9AgAhAgAAABsAIBYAAHoAIAnMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfsBCACfAwAh_AEBAP0CACH9AQEAgwMAIf8BAACgA_8BIoACAQD9AgAhAgAAABkAIBYAAHwAIAIAAAAZACAWAAB8ACADAAAAGwAgHQAAdQAgHgAAegAgAQAAABsAIAEAAAAZACAGDAAAiQQAICMAAIwEACAkAACLBAAgNQAAigQAIDYAAI0EACD9AQAA_wIAIAzJAQAA1AIAMMoBAACDAQAQywEAANQCADDMAQEAqQIAIdABQACqAgAh0QFAAKoCACHfAQEAqQIAIfsBCADVAgAh_AEBANYCACH9AQEAtAIAIf8BAADXAv8BIoACAQCpAgAhAwAAABkAIAEAAIIBADAiAACDAQAgAwAAABkAIAEAABoAMAIAABsAIAwFAADSAgAgDQAA0wIAIMkBAADRAgAwygEAABcAEMsBAADRAgAwzAEBAAAAAdABQACyAgAh0QFAALICACHfAQEAAAAB-AEBALECACH5AQEAsQIAIfoBAQCxAgAhAQAAAIYBACABAAAAhgEAIAIFAACHBAAgDQAAiAQAIAMAAAAXACABAACJAQAwAgAAhgEAIAMAAAAXACABAACJAQAwAgAAhgEAIAMAAAAXACABAACJAQAwAgAAhgEAIAkFAACGBAAgDQAAxAMAIMwBAQAAAAHQAUAAAAAB0QFAAAAAAd8BAQAAAAH4AQEAAAAB-QEBAAAAAfoBAQAAAAEBFgAAjQEAIAfMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB-AEBAAAAAfkBAQAAAAH6AQEAAAABARYAAI8BADABFgAAjwEAMAkFAACFBAAgDQAAqgMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAId8BAQD9AgAh-AEBAP0CACH5AQEA_QIAIfoBAQD9AgAhAgAAAIYBACAWAACSAQAgB8wBAQD9AgAh0AFAAP4CACHRAUAA_gIAId8BAQD9AgAh-AEBAP0CACH5AQEA_QIAIfoBAQD9AgAhAgAAABcAIBYAAJQBACACAAAAFwAgFgAAlAEAIAMAAACGAQAgHQAAjQEAIB4AAJIBACABAAAAhgEAIAEAAAAXACADDAAAggQAICMAAIQEACAkAACDBAAgCskBAADQAgAwygEAAJsBABDLAQAA0AIAMMwBAQCpAgAh0AFAAKoCACHRAUAAqgIAId8BAQCpAgAh-AEBAKkCACH5AQEAqQIAIfoBAQCpAgAhAwAAABcAIAEAAJoBADAiAACbAQAgAwAAABcAIAEAAIkBADACAACGAQAgAQAAABUAIAEAAAAVACADAAAAEwAgAQAAFAAwAgAAFQAgAwAAABMAIAEAABQAMAIAABUAIAMAAAATACABAAAUADACAAAVACAIBAAA0gMAIAUAAIEEACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB8wEBAAAAAfcBAgAAAAEBFgAAowEAIAbMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB8wEBAAAAAfcBAgAAAAEBFgAApQEAMAEWAAClAQAwCAQAANADACAFAACABAAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh3wEBAP0CACHzAQEA_QIAIfcBAgC1AwAhAgAAABUAIBYAAKgBACAGzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh3wEBAP0CACHzAQEA_QIAIfcBAgC1AwAhAgAAABMAIBYAAKoBACACAAAAEwAgFgAAqgEAIAMAAAAVACAdAACjAQAgHgAAqAEAIAEAAAAVACABAAAAEwAgBQwAAPsDACAjAAD-AwAgJAAA_QMAIDUAAPwDACA2AAD_AwAgCckBAADMAgAwygEAALEBABDLAQAAzAIAMMwBAQCpAgAh0AFAAKoCACHRAUAAqgIAId8BAQCpAgAh8wEBAKkCACH3AQIAzQIAIQMAAAATACABAACwAQAwIgAAsQEAIAMAAAATACABAAAUADACAAAVACABAAAAJgAgAQAAACYAIAMAAAAkACABAAAlADACAAAmACADAAAAJAAgAQAAJQAwAgAAJgAgAwAAACQAIAEAACUAMAIAACYAIAgEAAD6AwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB3wEBAAAAAfMBAQAAAAH1AQAAAPUBA_YBAQAAAAEBFgAAuQEAIAfMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB8wEBAAAAAfUBAAAA9QED9gEBAAAAAQEWAAC7AQAwARYAALsBADAIBAAA-QMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAId8BAQD9AgAh8wEBAP0CACH1AQAA-AP1ASP2AQEA_QIAIQIAAAAmACAWAAC-AQAgB8wBAQD9AgAh0AFAAP4CACHRAUAA_gIAId8BAQD9AgAh8wEBAP0CACH1AQAA-AP1ASP2AQEA_QIAIQIAAAAkACAWAADAAQAgAgAAACQAIBYAAMABACADAAAAJgAgHQAAuQEAIB4AAL4BACABAAAAJgAgAQAAACQAIAQMAAD1AwAgIwAA9wMAICQAAPYDACD1AQAA_wIAIArJAQAAyAIAMMoBAADHAQAQywEAAMgCADDMAQEAqQIAIdABQACqAgAh0QFAAKoCACHfAQEAqQIAIfMBAQCpAgAh9QEAAMkC9QEj9gEBAKkCACEDAAAAJAAgAQAAxgEAMCIAAMcBACADAAAAJAAgAQAAJQAwAgAAJgAgEQYAAMMCACAHAADEAgAgCAAAxQIAIAkAAMYCACALAADHAgAgyQEAAMACADDKAQAAzQEAEMsBAADAAgAwzAEBAAAAAdABQACyAgAh0QFAALICACHqAQEAsQIAIesBAQAAAAHsASAAwQIAIe0BAQDCAgAh7gEBAMICACHvAQEAwgIAIQEAAADKAQAgAQAAAMoBACARBgAAwwIAIAcAAMQCACAIAADFAgAgCQAAxgIAIAsAAMcCACDJAQAAwAIAMMoBAADNAQAQywEAAMACADDMAQEAsQIAIdABQACyAgAh0QFAALICACHqAQEAsQIAIesBAQCxAgAh7AEgAMECACHtAQEAwgIAIe4BAQDCAgAh7wEBAMICACEIBgAA8AMAIAcAAPEDACAIAADyAwAgCQAA8wMAIAsAAPQDACDtAQAA_wIAIO4BAAD_AgAg7wEAAP8CACADAAAAzQEAIAEAAM4BADACAADKAQAgAwAAAM0BACABAADOAQAwAgAAygEAIAMAAADNAQAgAQAAzgEAMAIAAMoBACAOBgAA6wMAIAcAAOwDACAIAADtAwAgCQAA7gMAIAsAAO8DACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAAB6wEBAAAAAewBIAAAAAHtAQEAAAAB7gEBAAAAAe8BAQAAAAEBFgAA0gEAIAnMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAAB6wEBAAAAAewBIAAAAAHtAQEAAAAB7gEBAAAAAe8BAQAAAAEBFgAA1AEAMAEWAADUAQAwDgYAAJADACAHAACRAwAgCAAAkgMAIAkAAJMDACALAACUAwAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh6gEBAP0CACHrAQEA_QIAIewBIACPAwAh7QEBAIMDACHuAQEAgwMAIe8BAQCDAwAhAgAAAMoBACAWAADXAQAgCcwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAh6wEBAP0CACHsASAAjwMAIe0BAQCDAwAh7gEBAIMDACHvAQEAgwMAIQIAAADNAQAgFgAA2QEAIAIAAADNAQAgFgAA2QEAIAMAAADKAQAgHQAA0gEAIB4AANcBACABAAAAygEAIAEAAADNAQAgBgwAAIwDACAjAACOAwAgJAAAjQMAIO0BAAD_AgAg7gEAAP8CACDvAQAA_wIAIAzJAQAAvAIAMMoBAADgAQAQywEAALwCADDMAQEAqQIAIdABQACqAgAh0QFAAKoCACHqAQEAqQIAIesBAQCpAgAh7AEgAL0CACHtAQEAtAIAIe4BAQC0AgAh7wEBALQCACEDAAAAzQEAIAEAAN8BADAiAADgAQAgAwAAAM0BACABAADOAQAwAgAAygEAIAEAAAANACABAAAADQAgAwAAAAsAIAEAAAwAMAIAAA0AIAMAAAALACABAAAMADACAAANACADAAAACwAgAQAADAAwAgAADQAgCQUAAIsDACDMAQEAAAABzwFAAAAAAdABQAAAAAHRAUAAAAAB3wEBAAAAAecBAQAAAAHoAQEAAAAB6QEBAAAAAQEWAADoAQAgCMwBAQAAAAHPAUAAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB5wEBAAAAAegBAQAAAAHpAQEAAAABARYAAOoBADABFgAA6gEAMAkFAACKAwAgzAEBAP0CACHPAUAA_gIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIecBAQD9AgAh6AEBAIMDACHpAQEAgwMAIQIAAAANACAWAADtAQAgCMwBAQD9AgAhzwFAAP4CACHQAUAA_gIAIdEBQAD-AgAh3wEBAP0CACHnAQEA_QIAIegBAQCDAwAh6QEBAIMDACECAAAACwAgFgAA7wEAIAIAAAALACAWAADvAQAgAwAAAA0AIB0AAOgBACAeAADtAQAgAQAAAA0AIAEAAAALACAFDAAAhwMAICMAAIkDACAkAACIAwAg6AEAAP8CACDpAQAA_wIAIAvJAQAAuwIAMMoBAAD2AQAQywEAALsCADDMAQEAqQIAIc8BQACqAgAh0AFAAKoCACHRAUAAqgIAId8BAQCpAgAh5wEBAKkCACHoAQEAtAIAIekBAQC0AgAhAwAAAAsAIAEAAPUBADAiAAD2AQAgAwAAAAsAIAEAAAwAMAIAAA0AIAEAAAARACABAAAAEQAgAwAAAA8AIAEAABAAMAIAABEAIAMAAAAPACABAAAQADACAAARACADAAAADwAgAQAAEAAwAgAAEQAgDgUAAIYDACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHdAQEAAAAB3gEBAAAAAd8BAQAAAAHgAQEAAAAB4QEBAAAAAeIBAQAAAAHjAUAAAAAB5AFAAAAAAeUBAQAAAAHmAQEAAAABARYAAP4BACANzAEBAAAAAdABQAAAAAHRAUAAAAAB3QEBAAAAAd4BAQAAAAHfAQEAAAAB4AEBAAAAAeEBAQAAAAHiAQEAAAAB4wFAAAAAAeQBQAAAAAHlAQEAAAAB5gEBAAAAAQEWAACAAgAwARYAAIACADAOBQAAhQMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAId0BAQD9AgAh3gEBAP0CACHfAQEA_QIAIeABAQCDAwAh4QEBAIMDACHiAQEAgwMAIeMBQACEAwAh5AFAAIQDACHlAQEAgwMAIeYBAQCDAwAhAgAAABEAIBYAAIMCACANzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh3QEBAP0CACHeAQEA_QIAId8BAQD9AgAh4AEBAIMDACHhAQEAgwMAIeIBAQCDAwAh4wFAAIQDACHkAUAAhAMAIeUBAQCDAwAh5gEBAIMDACECAAAADwAgFgAAhQIAIAIAAAAPACAWAACFAgAgAwAAABEAIB0AAP4BACAeAACDAgAgAQAAABEAIAEAAAAPACAKDAAAgAMAICMAAIIDACAkAACBAwAg4AEAAP8CACDhAQAA_wIAIOIBAAD_AgAg4wEAAP8CACDkAQAA_wIAIOUBAAD_AgAg5gEAAP8CACAQyQEAALMCADDKAQAAjAIAEMsBAACzAgAwzAEBAKkCACHQAUAAqgIAIdEBQACqAgAh3QEBAKkCACHeAQEAqQIAId8BAQCpAgAh4AEBALQCACHhAQEAtAIAIeIBAQC0AgAh4wFAALUCACHkAUAAtQIAIeUBAQC0AgAh5gEBALQCACEDAAAADwAgAQAAiwIAMCIAAIwCACADAAAADwAgAQAAEAAwAgAAEQAgCckBAACwAgAwygEAAJICABDLAQAAsAIAMMwBAQAAAAHNAQEAsQIAIc4BAQCxAgAhzwFAALICACHQAUAAsgIAIdEBQACyAgAhAQAAAI8CACABAAAAjwIAIAnJAQAAsAIAMMoBAACSAgAQywEAALACADDMAQEAsQIAIc0BAQCxAgAhzgEBALECACHPAUAAsgIAIdABQACyAgAh0QFAALICACEAAwAAAJICACABAACTAgAwAgAAjwIAIAMAAACSAgAgAQAAkwIAMAIAAI8CACADAAAAkgIAIAEAAJMCADACAACPAgAgBswBAQAAAAHNAQEAAAABzgEBAAAAAc8BQAAAAAHQAUAAAAAB0QFAAAAAAQEWAACXAgAgBswBAQAAAAHNAQEAAAABzgEBAAAAAc8BQAAAAAHQAUAAAAAB0QFAAAAAAQEWAACZAgAwARYAAJkCADAGzAEBAP0CACHNAQEA_QIAIc4BAQD9AgAhzwFAAP4CACHQAUAA_gIAIdEBQAD-AgAhAgAAAI8CACAWAACcAgAgBswBAQD9AgAhzQEBAP0CACHOAQEA_QIAIc8BQAD-AgAh0AFAAP4CACHRAUAA_gIAIQIAAACSAgAgFgAAngIAIAIAAACSAgAgFgAAngIAIAMAAACPAgAgHQAAlwIAIB4AAJwCACABAAAAjwIAIAEAAACSAgAgAwwAAPoCACAjAAD8AgAgJAAA-wIAIAnJAQAAqAIAMMoBAAClAgAQywEAAKgCADDMAQEAqQIAIc0BAQCpAgAhzgEBAKkCACHPAUAAqgIAIdABQACqAgAh0QFAAKoCACEDAAAAkgIAIAEAAKQCADAiAAClAgAgAwAAAJICACABAACTAgAwAgAAjwIAIAnJAQAAqAIAMMoBAAClAgAQywEAAKgCADDMAQEAqQIAIc0BAQCpAgAhzgEBAKkCACHPAUAAqgIAIdABQACqAgAh0QFAAKoCACEODAAArAIAICMAAK8CACAkAACvAgAg0gEBAAAAAdMBAQAAAATUAQEAAAAE1QEBAAAAAdYBAQAAAAHXAQEAAAAB2AEBAAAAAdkBAQCuAgAh2gEBAAAAAdsBAQAAAAHcAQEAAAABCwwAAKwCACAjAACtAgAgJAAArQIAINIBQAAAAAHTAUAAAAAE1AFAAAAABNUBQAAAAAHWAUAAAAAB1wFAAAAAAdgBQAAAAAHZAUAAqwIAIQsMAACsAgAgIwAArQIAICQAAK0CACDSAUAAAAAB0wFAAAAABNQBQAAAAATVAUAAAAAB1gFAAAAAAdcBQAAAAAHYAUAAAAAB2QFAAKsCACEI0gECAAAAAdMBAgAAAATUAQIAAAAE1QECAAAAAdYBAgAAAAHXAQIAAAAB2AECAAAAAdkBAgCsAgAhCNIBQAAAAAHTAUAAAAAE1AFAAAAABNUBQAAAAAHWAUAAAAAB1wFAAAAAAdgBQAAAAAHZAUAArQIAIQ4MAACsAgAgIwAArwIAICQAAK8CACDSAQEAAAAB0wEBAAAABNQBAQAAAATVAQEAAAAB1gEBAAAAAdcBAQAAAAHYAQEAAAAB2QEBAK4CACHaAQEAAAAB2wEBAAAAAdwBAQAAAAEL0gEBAAAAAdMBAQAAAATUAQEAAAAE1QEBAAAAAdYBAQAAAAHXAQEAAAAB2AEBAAAAAdkBAQCvAgAh2gEBAAAAAdsBAQAAAAHcAQEAAAABCckBAACwAgAwygEAAJICABDLAQAAsAIAMMwBAQCxAgAhzQEBALECACHOAQEAsQIAIc8BQACyAgAh0AFAALICACHRAUAAsgIAIQvSAQEAAAAB0wEBAAAABNQBAQAAAATVAQEAAAAB1gEBAAAAAdcBAQAAAAHYAQEAAAAB2QEBAK8CACHaAQEAAAAB2wEBAAAAAdwBAQAAAAEI0gFAAAAAAdMBQAAAAATUAUAAAAAE1QFAAAAAAdYBQAAAAAHXAUAAAAAB2AFAAAAAAdkBQACtAgAhEMkBAACzAgAwygEAAIwCABDLAQAAswIAMMwBAQCpAgAh0AFAAKoCACHRAUAAqgIAId0BAQCpAgAh3gEBAKkCACHfAQEAqQIAIeABAQC0AgAh4QEBALQCACHiAQEAtAIAIeMBQAC1AgAh5AFAALUCACHlAQEAtAIAIeYBAQC0AgAhDgwAALcCACAjAAC6AgAgJAAAugIAINIBAQAAAAHTAQEAAAAF1AEBAAAABdUBAQAAAAHWAQEAAAAB1wEBAAAAAdgBAQAAAAHZAQEAuQIAIdoBAQAAAAHbAQEAAAAB3AEBAAAAAQsMAAC3AgAgIwAAuAIAICQAALgCACDSAUAAAAAB0wFAAAAABdQBQAAAAAXVAUAAAAAB1gFAAAAAAdcBQAAAAAHYAUAAAAAB2QFAALYCACELDAAAtwIAICMAALgCACAkAAC4AgAg0gFAAAAAAdMBQAAAAAXUAUAAAAAF1QFAAAAAAdYBQAAAAAHXAUAAAAAB2AFAAAAAAdkBQAC2AgAhCNIBAgAAAAHTAQIAAAAF1AECAAAABdUBAgAAAAHWAQIAAAAB1wECAAAAAdgBAgAAAAHZAQIAtwIAIQjSAUAAAAAB0wFAAAAABdQBQAAAAAXVAUAAAAAB1gFAAAAAAdcBQAAAAAHYAUAAAAAB2QFAALgCACEODAAAtwIAICMAALoCACAkAAC6AgAg0gEBAAAAAdMBAQAAAAXUAQEAAAAF1QEBAAAAAdYBAQAAAAHXAQEAAAAB2AEBAAAAAdkBAQC5AgAh2gEBAAAAAdsBAQAAAAHcAQEAAAABC9IBAQAAAAHTAQEAAAAF1AEBAAAABdUBAQAAAAHWAQEAAAAB1wEBAAAAAdgBAQAAAAHZAQEAugIAIdoBAQAAAAHbAQEAAAAB3AEBAAAAAQvJAQAAuwIAMMoBAAD2AQAQywEAALsCADDMAQEAqQIAIc8BQACqAgAh0AFAAKoCACHRAUAAqgIAId8BAQCpAgAh5wEBAKkCACHoAQEAtAIAIekBAQC0AgAhDMkBAAC8AgAwygEAAOABABDLAQAAvAIAMMwBAQCpAgAh0AFAAKoCACHRAUAAqgIAIeoBAQCpAgAh6wEBAKkCACHsASAAvQIAIe0BAQC0AgAh7gEBALQCACHvAQEAtAIAIQUMAACsAgAgIwAAvwIAICQAAL8CACDSASAAAAAB2QEgAL4CACEFDAAArAIAICMAAL8CACAkAAC_AgAg0gEgAAAAAdkBIAC-AgAhAtIBIAAAAAHZASAAvwIAIREGAADDAgAgBwAAxAIAIAgAAMUCACAJAADGAgAgCwAAxwIAIMkBAADAAgAwygEAAM0BABDLAQAAwAIAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAIeoBAQCxAgAh6wEBALECACHsASAAwQIAIe0BAQDCAgAh7gEBAMICACHvAQEAwgIAIQLSASAAAAAB2QEgAL8CACEL0gEBAAAAAdMBAQAAAAXUAQEAAAAF1QEBAAAAAdYBAQAAAAHXAQEAAAAB2AEBAAAAAdkBAQC6AgAh2gEBAAAAAdsBAQAAAAHcAQEAAAABA_ABAAALACDxAQAACwAg8gEAAAsAIAPwAQAADwAg8QEAAA8AIPIBAAAPACAD8AEAABMAIPEBAAATACDyAQAAEwAgDgUAANICACANAADTAgAgyQEAANECADDKAQAAFwAQywEAANECADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfgBAQCxAgAh-QEBALECACH6AQEAsQIAIYsCAAAXACCMAgAAFwAgA_ABAAAZACDxAQAAGQAg8gEAABkAIArJAQAAyAIAMMoBAADHAQAQywEAAMgCADDMAQEAqQIAIdABQACqAgAh0QFAAKoCACHfAQEAqQIAIfMBAQCpAgAh9QEAAMkC9QEj9gEBAKkCACEHDAAAtwIAICMAAMsCACAkAADLAgAg0gEAAAD1AQPTAQAAAPUBCdQBAAAA9QEJ2QEAAMoC9QEjBwwAALcCACAjAADLAgAgJAAAywIAINIBAAAA9QED0wEAAAD1AQnUAQAAAPUBCdkBAADKAvUBIwTSAQAAAPUBA9MBAAAA9QEJ1AEAAAD1AQnZAQAAywL1ASMJyQEAAMwCADDKAQAAsQEAEMsBAADMAgAwzAEBAKkCACHQAUAAqgIAIdEBQACqAgAh3wEBAKkCACHzAQEAqQIAIfcBAgDNAgAhDQwAAKwCACAjAACsAgAgJAAArAIAIDUAAM8CACA2AACsAgAg0gECAAAAAdMBAgAAAATUAQIAAAAE1QECAAAAAdYBAgAAAAHXAQIAAAAB2AECAAAAAdkBAgDOAgAhDQwAAKwCACAjAACsAgAgJAAArAIAIDUAAM8CACA2AACsAgAg0gECAAAAAdMBAgAAAATUAQIAAAAE1QECAAAAAdYBAgAAAAHXAQIAAAAB2AECAAAAAdkBAgDOAgAhCNIBCAAAAAHTAQgAAAAE1AEIAAAABNUBCAAAAAHWAQgAAAAB1wEIAAAAAdgBCAAAAAHZAQgAzwIAIQrJAQAA0AIAMMoBAACbAQAQywEAANACADDMAQEAqQIAIdABQACqAgAh0QFAAKoCACHfAQEAqQIAIfgBAQCpAgAh-QEBAKkCACH6AQEAqQIAIQwFAADSAgAgDQAA0wIAIMkBAADRAgAwygEAABcAEMsBAADRAgAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh3wEBALECACH4AQEAsQIAIfkBAQCxAgAh-gEBALECACETBgAAwwIAIAcAAMQCACAIAADFAgAgCQAAxgIAIAsAAMcCACDJAQAAwAIAMMoBAADNAQAQywEAAMACADDMAQEAsQIAIdABQACyAgAh0QFAALICACHqAQEAsQIAIesBAQCxAgAh7AEgAMECACHtAQEAwgIAIe4BAQDCAgAh7wEBAMICACGLAgAAzQEAIIwCAADNAQAgA_ABAAAHACDxAQAABwAg8gEAAAcAIAzJAQAA1AIAMMoBAACDAQAQywEAANQCADDMAQEAqQIAIdABQACqAgAh0QFAAKoCACHfAQEAqQIAIfsBCADVAgAh_AEBANYCACH9AQEAtAIAIf8BAADXAv8BIoACAQCpAgAhDQwAAKwCACAjAADPAgAgJAAAzwIAIDUAAM8CACA2AADPAgAg0gEIAAAAAdMBCAAAAATUAQgAAAAE1QEIAAAAAdYBCAAAAAHXAQgAAAAB2AEIAAAAAdkBCADbAgAhCwwAAKwCACAjAACvAgAgJAAArwIAINIBAQAAAAHTAQEAAAAE1AEBAAAABNUBAQAAAAHWAQEAAAAB1wEBAAAAAdgBAQAAAAHZAQEA2gIAIQcMAACsAgAgIwAA2QIAICQAANkCACDSAQAAAP8BAtMBAAAA_wEI1AEAAAD_AQjZAQAA2AL_ASIHDAAArAIAICMAANkCACAkAADZAgAg0gEAAAD_AQLTAQAAAP8BCNQBAAAA_wEI2QEAANgC_wEiBNIBAAAA_wEC0wEAAAD_AQjUAQAAAP8BCNkBAADZAv8BIgsMAACsAgAgIwAArwIAICQAAK8CACDSAQEAAAAB0wEBAAAABNQBAQAAAATVAQEAAAAB1gEBAAAAAdcBAQAAAAHYAQEAAAAB2QEBANoCACENDAAArAIAICMAAM8CACAkAADPAgAgNQAAzwIAIDYAAM8CACDSAQgAAAAB0wEIAAAABNQBCAAAAATVAQgAAAAB1gEIAAAAAdcBCAAAAAHYAQgAAAAB2QEIANsCACEMyQEAANwCADDKAQAAbQAQywEAANwCADDMAQEAqQIAIdABQACqAgAh3wEBAKkCACHzAQEAqQIAIfcBAgDNAgAhgQICAM0CACGCAgEAqQIAIYQCAADdAoQCIoUCAADXAv8BIgcMAACsAgAgIwAA3wIAICQAAN8CACDSAQAAAIQCAtMBAAAAhAII1AEAAACEAgjZAQAA3gKEAiIHDAAArAIAICMAAN8CACAkAADfAgAg0gEAAACEAgLTAQAAAIQCCNQBAAAAhAII2QEAAN4ChAIiBNIBAAAAhAIC0wEAAACEAgjUAQAAAIQCCNkBAADfAoQCIgvJAQAA4AIAMMoBAABXABDLAQAA4AIAMMwBAQCpAgAh0AFAAKoCACHRAUAAqgIAIeoBAQCpAgAhhgICAM0CACGHAgIAzQIAIYgCAQCpAgAhiQIBAKkCACEGyQEAAOECADDKAQAAQQAQywEAAOECADDMAQEAqQIAIfYBAQC0AgAhiQIBAKkCACEHEAAA4wIAIMkBAADiAgAwygEAAC4AEMsBAADiAgAwzAEBALECACH2AQEAwgIAIYkCAQCxAgAhA_ABAAADACDxAQAAAwAg8gEAAAMAIAsEAADmAgAgyQEAAOQCADDKAQAAJAAQywEAAOQCADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfMBAQCxAgAh9QEAAOUC9QEj9gEBALECACEE0gEAAAD1AQPTAQAAAPUBCdQBAAAA9QEJ2QEAAMsC9QEjEQMAAPgCACAIAADFAgAgDQAA0wIAIA8AAPkCACDJAQAA9wIAMMoBAAADABDLAQAA9wIAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAIeoBAQCxAgAhhgICAO8CACGHAgIA7wIAIYgCAQCxAgAhiQIBALECACGLAgAAAwAgjAIAAAMAIA4FAADSAgAgCgAA6gIAIMkBAADnAgAwygEAABkAEMsBAADnAgAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh3wEBALECACH7AQgA6AIAIfwBAQDrAgAh_QEBAMICACH_AQAA6QL_ASKAAgEAsQIAIQjSAQgAAAAB0wEIAAAABNQBCAAAAATVAQgAAAAB1gEIAAAAAdcBCAAAAAHYAQgAAAAB2QEIAM8CACEE0gEAAAD_AQLTAQAAAP8BCNQBAAAA_wEI2QEAANkC_wEiEQQAAOYCACAJAAD1AgAgDgAA9gIAIMkBAADzAgAwygEAAAcAEMsBAADzAgAwzAEBALECACHQAUAAsgIAId8BAQCxAgAh8wEBALECACH3AQIA7wIAIYECAgDvAgAhggIBALECACGEAgAA9AKEAiKFAgAA6QL_ASKLAgAABwAgjAIAAAcAIAjSAQEAAAAB0wEBAAAABNQBAQAAAATVAQEAAAAB1gEBAAAAAdcBAQAAAAHYAQEAAAAB2QEBAOwCACEI0gEBAAAAAdMBAQAAAATUAQEAAAAE1QEBAAAAAdYBAQAAAAHXAQEAAAAB2AEBAAAAAdkBAQDsAgAhAt8BAQAAAAHzAQEAAAABCwQAAOYCACAFAADSAgAgyQEAAO4CADDKAQAAEwAQywEAAO4CADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfMBAQCxAgAh9wECAO8CACEI0gECAAAAAdMBAgAAAATUAQIAAAAE1QECAAAAAdYBAgAAAAHXAQIAAAAB2AECAAAAAdkBAgCsAgAhEQUAANICACDJAQAA8AIAMMoBAAAPABDLAQAA8AIAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAId0BAQCxAgAh3gEBALECACHfAQEAsQIAIeABAQDCAgAh4QEBAMICACHiAQEAwgIAIeMBQADxAgAh5AFAAPECACHlAQEAwgIAIeYBAQDCAgAhCNIBQAAAAAHTAUAAAAAF1AFAAAAABdUBQAAAAAHWAUAAAAAB1wFAAAAAAdgBQAAAAAHZAUAAuAIAIQwFAADSAgAgyQEAAPICADDKAQAACwAQywEAAPICADDMAQEAsQIAIc8BQACyAgAh0AFAALICACHRAUAAsgIAId8BAQCxAgAh5wEBALECACHoAQEAwgIAIekBAQDCAgAhDwQAAOYCACAJAAD1AgAgDgAA9gIAIMkBAADzAgAwygEAAAcAEMsBAADzAgAwzAEBALECACHQAUAAsgIAId8BAQCxAgAh8wEBALECACH3AQIA7wIAIYECAgDvAgAhggIBALECACGEAgAA9AKEAiKFAgAA6QL_ASIE0gEAAACEAgLTAQAAAIQCCNQBAAAAhAII2QEAAN8ChAIiDgUAANICACANAADTAgAgyQEAANECADDKAQAAFwAQywEAANECADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfgBAQCxAgAh-QEBALECACH6AQEAsQIAIYsCAAAXACCMAgAAFwAgEAUAANICACAKAADqAgAgyQEAAOcCADDKAQAAGQAQywEAAOcCADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfsBCADoAgAh_AEBAOsCACH9AQEAwgIAIf8BAADpAv8BIoACAQCxAgAhiwIAABkAIIwCAAAZACAPAwAA-AIAIAgAAMUCACANAADTAgAgDwAA-QIAIMkBAAD3AgAwygEAAAMAEMsBAAD3AgAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh6gEBALECACGGAgIA7wIAIYcCAgDvAgAhiAIBALECACGJAgEAsQIAIQkQAADjAgAgyQEAAOICADDKAQAALgAQywEAAOICADDMAQEAsQIAIfYBAQDCAgAhiQIBALECACGLAgAALgAgjAIAAC4AIAPwAQAAJAAg8QEAACQAIPIBAAAkACAAAAABkAIBAAAAAQGQAkAAAAABAAAAAAGQAgEAAAABAZACQAAAAAEFHQAAkgUAIB4AAJUFACCNAgAAkwUAII4CAACUBQAgkwIAAMoBACADHQAAkgUAII0CAACTBQAgkwIAAMoBACAAAAAFHQAAjQUAIB4AAJAFACCNAgAAjgUAII4CAACPBQAgkwIAAMoBACADHQAAjQUAII0CAACOBQAgkwIAAMoBACAAAAABkAIgAAAAAQsdAADfAwAwHgAA5AMAMI0CAADgAwAwjgIAAOEDADCPAgAA4gMAIJACAADjAwAwkQIAAOMDADCSAgAA4wMAMJMCAADjAwAwlAIAAOUDADCVAgAA5gMAMAsdAADTAwAwHgAA2AMAMI0CAADUAwAwjgIAANUDADCPAgAA1gMAIJACAADXAwAwkQIAANcDADCSAgAA1wMAMJMCAADXAwAwlAIAANkDADCVAgAA2gMAMAsdAADFAwAwHgAAygMAMI0CAADGAwAwjgIAAMcDADCPAgAAyAMAIJACAADJAwAwkQIAAMkDADCSAgAAyQMAMJMCAADJAwAwlAIAAMsDADCVAgAAzAMAMAcdAAClAwAgHgAAqAMAII0CAACmAwAgjgIAAKcDACCRAgAAFwAgkgIAABcAIJMCAACGAQAgCx0AAJUDADAeAACaAwAwjQIAAJYDADCOAgAAlwMAMI8CAACYAwAgkAIAAJkDADCRAgAAmQMAMJICAACZAwAwkwIAAJkDADCUAgAAmwMAMJUCAACcAwAwCQoAAKQDACDMAQEAAAAB0AFAAAAAAdEBQAAAAAH7AQgAAAAB_AEBAAAAAf0BAQAAAAH_AQAAAP8BAoACAQAAAAECAAAAGwAgHQAAowMAIAMAAAAbACAdAACjAwAgHgAAoQMAIAEWAACMBQAwDgUAANICACAKAADqAgAgyQEAAOcCADDKAQAAGQAQywEAAOcCADDMAQEAAAAB0AFAALICACHRAUAAsgIAId8BAQCxAgAh-wEIAOgCACH8AQEAAAAB_QEBAAAAAf8BAADpAv8BIoACAQAAAAECAAAAGwAgFgAAoQMAIAIAAACdAwAgFgAAngMAIAzJAQAAnAMAMMoBAACdAwAQywEAAJwDADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfsBCADoAgAh_AEBAOsCACH9AQEAwgIAIf8BAADpAv8BIoACAQCxAgAhDMkBAACcAwAwygEAAJ0DABDLAQAAnAMAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAId8BAQCxAgAh-wEIAOgCACH8AQEA6wIAIf0BAQDCAgAh_wEAAOkC_wEigAIBALECACEIzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh-wEIAJ8DACH8AQEA_QIAIf0BAQCDAwAh_wEAAKAD_wEigAIBAP0CACEFkAIIAAAAAZYCCAAAAAGXAggAAAABmAIIAAAAAZkCCAAAAAEBkAIAAAD_AQIJCgAAogMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIfsBCACfAwAh_AEBAP0CACH9AQEAgwMAIf8BAACgA_8BIoACAQD9AgAhBR0AAIcFACAeAACKBQAgjQIAAIgFACCOAgAAiQUAIJMCAAAJACAJCgAApAMAIMwBAQAAAAHQAUAAAAAB0QFAAAAAAfsBCAAAAAH8AQEAAAAB_QEBAAAAAf8BAAAA_wECgAIBAAAAAQMdAACHBQAgjQIAAIgFACCTAgAACQAgBw0AAMQDACDMAQEAAAAB0AFAAAAAAdEBQAAAAAH4AQEAAAAB-QEBAAAAAfoBAQAAAAECAAAAhgEAIB0AAKUDACADAAAAFwAgHQAApQMAIB4AAKkDACAJAAAAFwAgDQAAqgMAIBYAAKkDACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACH4AQEA_QIAIfkBAQD9AgAh-gEBAP0CACEHDQAAqgMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIfgBAQD9AgAh-QEBAP0CACH6AQEA_QIAIQsdAACrAwAwHgAAsAMAMI0CAACsAwAwjgIAAK0DADCPAgAArgMAIJACAACvAwAwkQIAAK8DADCSAgAArwMAMJMCAACvAwAwlAIAALEDADCVAgAAsgMAMAoEAADCAwAgDgAAwwMAIMwBAQAAAAHQAUAAAAAB3wEBAAAAAfMBAQAAAAH3AQIAAAABgQICAAAAAYQCAAAAhAIChQIAAAD_AQICAAAACQAgHQAAwQMAIAMAAAAJACAdAADBAwAgHgAAtwMAIAEWAACGBQAwDwQAAOYCACAJAAD1AgAgDgAA9gIAIMkBAADzAgAwygEAAAcAEMsBAADzAgAwzAEBAAAAAdABQACyAgAh3wEBALECACHzAQEAsQIAIfcBAgDvAgAhgQICAO8CACGCAgEAsQIAIYQCAAD0AoQCIoUCAADpAv8BIgIAAAAJACAWAAC3AwAgAgAAALMDACAWAAC0AwAgDMkBAACyAwAwygEAALMDABDLAQAAsgMAMMwBAQCxAgAh0AFAALICACHfAQEAsQIAIfMBAQCxAgAh9wECAO8CACGBAgIA7wIAIYICAQCxAgAhhAIAAPQChAIihQIAAOkC_wEiDMkBAACyAwAwygEAALMDABDLAQAAsgMAMMwBAQCxAgAh0AFAALICACHfAQEAsQIAIfMBAQCxAgAh9wECAO8CACGBAgIA7wIAIYICAQCxAgAhhAIAAPQChAIihQIAAOkC_wEiCMwBAQD9AgAh0AFAAP4CACHfAQEA_QIAIfMBAQD9AgAh9wECALUDACGBAgIAtQMAIYQCAAC2A4QCIoUCAACgA_8BIgWQAgIAAAABlgICAAAAAZcCAgAAAAGYAgIAAAABmQICAAAAAQGQAgAAAIQCAgoEAAC4AwAgDgAAuQMAIMwBAQD9AgAh0AFAAP4CACHfAQEA_QIAIfMBAQD9AgAh9wECALUDACGBAgIAtQMAIYQCAAC2A4QCIoUCAACgA_8BIgUdAAD8BAAgHgAAhAUAII0CAAD9BAAgjgIAAIMFACCTAgAABQAgBx0AALoDACAeAAC9AwAgjQIAALsDACCOAgAAvAMAIJECAAAZACCSAgAAGQAgkwIAABsAIAkFAADAAwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB3wEBAAAAAfsBCAAAAAH8AQEAAAAB_QEBAAAAAf8BAAAA_wECAgAAABsAIB0AALoDACADAAAAGQAgHQAAugMAIB4AAL4DACALAAAAGQAgBQAAvwMAIBYAAL4DACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfsBCACfAwAh_AEBAP0CACH9AQEAgwMAIf8BAACgA_8BIgkFAAC_AwAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh3wEBAP0CACH7AQgAnwMAIfwBAQD9AgAh_QEBAIMDACH_AQAAoAP_ASIFHQAA_gQAIB4AAIEFACCNAgAA_wQAII4CAACABQAgkwIAAMoBACADHQAA_gQAII0CAAD_BAAgkwIAAMoBACAKBAAAwgMAIA4AAMMDACDMAQEAAAAB0AFAAAAAAd8BAQAAAAHzAQEAAAAB9wECAAAAAYECAgAAAAGEAgAAAIQCAoUCAAAA_wECAx0AAPwEACCNAgAA_QQAIJMCAAAFACADHQAAugMAII0CAAC7AwAgkwIAABsAIAQdAACrAwAwjQIAAKwDADCPAgAArgMAIJMCAACvAwAwBgQAANIDACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHzAQEAAAAB9wECAAAAAQIAAAAVACAdAADRAwAgAwAAABUAIB0AANEDACAeAADPAwAgARYAAPsEADAMBAAA5gIAIAUAANICACDJAQAA7gIAMMoBAAATABDLAQAA7gIAMMwBAQAAAAHQAUAAsgIAIdEBQACyAgAh3wEBALECACHzAQEAsQIAIfcBAgDvAgAhigIAAO0CACACAAAAFQAgFgAAzwMAIAIAAADNAwAgFgAAzgMAIAnJAQAAzAMAMMoBAADNAwAQywEAAMwDADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfMBAQCxAgAh9wECAO8CACEJyQEAAMwDADDKAQAAzQMAEMsBAADMAwAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh3wEBALECACHzAQEAsQIAIfcBAgDvAgAhBcwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIfMBAQD9AgAh9wECALUDACEGBAAA0AMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIfMBAQD9AgAh9wECALUDACEFHQAA9gQAIB4AAPkEACCNAgAA9wQAII4CAAD4BAAgkwIAAAUAIAYEAADSAwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB8wEBAAAAAfcBAgAAAAEDHQAA9gQAII0CAAD3BAAgkwIAAAUAIAzMAQEAAAAB0AFAAAAAAdEBQAAAAAHdAQEAAAAB3gEBAAAAAeABAQAAAAHhAQEAAAAB4gEBAAAAAeMBQAAAAAHkAUAAAAAB5QEBAAAAAeYBAQAAAAECAAAAEQAgHQAA3gMAIAMAAAARACAdAADeAwAgHgAA3QMAIAEWAAD1BAAwEQUAANICACDJAQAA8AIAMMoBAAAPABDLAQAA8AIAMMwBAQAAAAHQAUAAsgIAIdEBQACyAgAh3QEBALECACHeAQEAsQIAId8BAQCxAgAh4AEBAMICACHhAQEAwgIAIeIBAQDCAgAh4wFAAPECACHkAUAA8QIAIeUBAQDCAgAh5gEBAMICACECAAAAEQAgFgAA3QMAIAIAAADbAwAgFgAA3AMAIBDJAQAA2gMAMMoBAADbAwAQywEAANoDADDMAQEAsQIAIdABQACyAgAh0QFAALICACHdAQEAsQIAId4BAQCxAgAh3wEBALECACHgAQEAwgIAIeEBAQDCAgAh4gEBAMICACHjAUAA8QIAIeQBQADxAgAh5QEBAMICACHmAQEAwgIAIRDJAQAA2gMAMMoBAADbAwAQywEAANoDADDMAQEAsQIAIdABQACyAgAh0QFAALICACHdAQEAsQIAId4BAQCxAgAh3wEBALECACHgAQEAwgIAIeEBAQDCAgAh4gEBAMICACHjAUAA8QIAIeQBQADxAgAh5QEBAMICACHmAQEAwgIAIQzMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHdAQEA_QIAId4BAQD9AgAh4AEBAIMDACHhAQEAgwMAIeIBAQCDAwAh4wFAAIQDACHkAUAAhAMAIeUBAQCDAwAh5gEBAIMDACEMzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh3QEBAP0CACHeAQEA_QIAIeABAQCDAwAh4QEBAIMDACHiAQEAgwMAIeMBQACEAwAh5AFAAIQDACHlAQEAgwMAIeYBAQCDAwAhDMwBAQAAAAHQAUAAAAAB0QFAAAAAAd0BAQAAAAHeAQEAAAAB4AEBAAAAAeEBAQAAAAHiAQEAAAAB4wFAAAAAAeQBQAAAAAHlAQEAAAAB5gEBAAAAAQfMAQEAAAABzwFAAAAAAdABQAAAAAHRAUAAAAAB5wEBAAAAAegBAQAAAAHpAQEAAAABAgAAAA0AIB0AAOoDACADAAAADQAgHQAA6gMAIB4AAOkDACABFgAA9AQAMAwFAADSAgAgyQEAAPICADDKAQAACwAQywEAAPICADDMAQEAAAABzwFAALICACHQAUAAsgIAIdEBQACyAgAh3wEBALECACHnAQEAAAAB6AEBAMICACHpAQEAwgIAIQIAAAANACAWAADpAwAgAgAAAOcDACAWAADoAwAgC8kBAADmAwAwygEAAOcDABDLAQAA5gMAMMwBAQCxAgAhzwFAALICACHQAUAAsgIAIdEBQACyAgAh3wEBALECACHnAQEAsQIAIegBAQDCAgAh6QEBAMICACELyQEAAOYDADDKAQAA5wMAEMsBAADmAwAwzAEBALECACHPAUAAsgIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIecBAQCxAgAh6AEBAMICACHpAQEAwgIAIQfMAQEA_QIAIc8BQAD-AgAh0AFAAP4CACHRAUAA_gIAIecBAQD9AgAh6AEBAIMDACHpAQEAgwMAIQfMAQEA_QIAIc8BQAD-AgAh0AFAAP4CACHRAUAA_gIAIecBAQD9AgAh6AEBAIMDACHpAQEAgwMAIQfMAQEAAAABzwFAAAAAAdABQAAAAAHRAUAAAAAB5wEBAAAAAegBAQAAAAHpAQEAAAABBB0AAN8DADCNAgAA4AMAMI8CAADiAwAgkwIAAOMDADAEHQAA0wMAMI0CAADUAwAwjwIAANYDACCTAgAA1wMAMAQdAADFAwAwjQIAAMYDADCPAgAAyAMAIJMCAADJAwAwAx0AAKUDACCNAgAApgMAIJMCAACGAQAgBB0AAJUDADCNAgAAlgMAMI8CAACYAwAgkwIAAJkDADAAAAACBQAAhwQAIA0AAIgEACAAAAAAAZACAAAA9QEDBR0AAO8EACAeAADyBAAgjQIAAPAEACCOAgAA8QQAIJMCAAAFACADHQAA7wQAII0CAADwBAAgkwIAAAUAIAAAAAAABR0AAOoEACAeAADtBAAgjQIAAOsEACCOAgAA7AQAIJMCAADKAQAgAx0AAOoEACCNAgAA6wQAIJMCAADKAQAgAAAABR0AAOUEACAeAADoBAAgjQIAAOYEACCOAgAA5wQAIJMCAADKAQAgAx0AAOUEACCNAgAA5gQAIJMCAADKAQAgCAYAAPADACAHAADxAwAgCAAA8gMAIAkAAPMDACALAAD0AwAg7QEAAP8CACDuAQAA_wIAIO8BAAD_AgAgAAAAAAAAAAAAAAAFHQAA4AQAIB4AAOMEACCNAgAA4QQAII4CAADiBAAgkwIAAIYBACADHQAA4AQAII0CAADhBAAgkwIAAIYBACAAAAAAAAUdAADYBAAgHgAA3gQAII0CAADZBAAgjgIAAN0EACCTAgAAAQAgCx0AALMEADAeAAC3BAAwjQIAALQEADCOAgAAtQQAMI8CAAC2BAAgkAIAAK8DADCRAgAArwMAMJICAACvAwAwkwIAAK8DADCUAgAAuAQAMJUCAACyAwAwCx0AAKcEADAeAACsBAAwjQIAAKgEADCOAgAAqQQAMI8CAACqBAAgkAIAAKsEADCRAgAAqwQAMJICAACrBAAwkwIAAKsEADCUAgAArQQAMJUCAACuBAAwCx0AAJ4EADAeAACiBAAwjQIAAJ8EADCOAgAAoAQAMI8CAAChBAAgkAIAAMkDADCRAgAAyQMAMJICAADJAwAwkwIAAMkDADCUAgAAowQAMJUCAADMAwAwBgUAAIEEACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB9wECAAAAAQIAAAAVACAdAACmBAAgAwAAABUAIB0AAKYEACAeAAClBAAgARYAANwEADACAAAAFQAgFgAApQQAIAIAAADNAwAgFgAApAQAIAXMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfcBAgC1AwAhBgUAAIAEACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfcBAgC1AwAhBgUAAIEEACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB9wECAAAAAQbMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB9QEAAAD1AQP2AQEAAAABAgAAACYAIB0AALIEACADAAAAJgAgHQAAsgQAIB4AALEEACABFgAA2wQAMAsEAADmAgAgyQEAAOQCADDKAQAAJAAQywEAAOQCADDMAQEAAAAB0AFAALICACHRAUAAsgIAId8BAQCxAgAh8wEBALECACH1AQAA5QL1ASP2AQEAsQIAIQIAAAAmACAWAACxBAAgAgAAAK8EACAWAACwBAAgCskBAACuBAAwygEAAK8EABDLAQAArgQAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAId8BAQCxAgAh8wEBALECACH1AQAA5QL1ASP2AQEAsQIAIQrJAQAArgQAMMoBAACvBAAQywEAAK4EADDMAQEAsQIAIdABQACyAgAh0QFAALICACHfAQEAsQIAIfMBAQCxAgAh9QEAAOUC9QEj9gEBALECACEGzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh3wEBAP0CACH1AQAA-AP1ASP2AQEA_QIAIQbMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfUBAAD4A_UBI_YBAQD9AgAhBswBAQAAAAHQAUAAAAAB0QFAAAAAAd8BAQAAAAH1AQAAAPUBA_YBAQAAAAEKCQAAlAQAIA4AAMMDACDMAQEAAAAB0AFAAAAAAd8BAQAAAAH3AQIAAAABgQICAAAAAYICAQAAAAGEAgAAAIQCAoUCAAAA_wECAgAAAAkAIB0AALsEACADAAAACQAgHQAAuwQAIB4AALoEACABFgAA2gQAMAIAAAAJACAWAAC6BAAgAgAAALMDACAWAAC5BAAgCMwBAQD9AgAh0AFAAP4CACHfAQEA_QIAIfcBAgC1AwAhgQICALUDACGCAgEA_QIAIYQCAAC2A4QCIoUCAACgA_8BIgoJAACTBAAgDgAAuQMAIMwBAQD9AgAh0AFAAP4CACHfAQEA_QIAIfcBAgC1AwAhgQICALUDACGCAgEA_QIAIYQCAAC2A4QCIoUCAACgA_8BIgoJAACUBAAgDgAAwwMAIMwBAQAAAAHQAUAAAAAB3wEBAAAAAfcBAgAAAAGBAgIAAAABggIBAAAAAYQCAAAAhAIChQIAAAD_AQIDHQAA2AQAII0CAADZBAAgkwIAAAEAIAQdAACzBAAwjQIAALQEADCPAgAAtgQAIJMCAACvAwAwBB0AAKcEADCNAgAAqAQAMI8CAACqBAAgkwIAAKsEADAEHQAAngQAMI0CAACfBAAwjwIAAKEEACCTAgAAyQMAMAAAAAsdAADEBAAwHgAAyQQAMI0CAADFBAAwjgIAAMYEADCPAgAAxwQAIJACAADIBAAwkQIAAMgEADCSAgAAyAQAMJMCAADIBAAwlAIAAMoEADCVAgAAywQAMAoIAAC_BAAgDQAAvQQAIA8AAL4EACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAABhgICAAAAAYcCAgAAAAGJAgEAAAABAgAAAAUAIB0AAM8EACADAAAABQAgHQAAzwQAIB4AAM4EACABFgAA1wQAMA8DAAD4AgAgCAAAxQIAIA0AANMCACAPAAD5AgAgyQEAAPcCADDKAQAAAwAQywEAAPcCADDMAQEAAAAB0AFAALICACHRAUAAsgIAIeoBAQAAAAGGAgIA7wIAIYcCAgDvAgAhiAIBALECACGJAgEAsQIAIQIAAAAFACAWAADOBAAgAgAAAMwEACAWAADNBAAgC8kBAADLBAAwygEAAMwEABDLAQAAywQAMMwBAQCxAgAh0AFAALICACHRAUAAsgIAIeoBAQCxAgAhhgICAO8CACGHAgIA7wIAIYgCAQCxAgAhiQIBALECACELyQEAAMsEADDKAQAAzAQAEMsBAADLBAAwzAEBALECACHQAUAAsgIAIdEBQACyAgAh6gEBALECACGGAgIA7wIAIYcCAgDvAgAhiAIBALECACGJAgEAsQIAIQfMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIYYCAgC1AwAhhwICALUDACGJAgEA_QIAIQoIAACdBAAgDQAAmwQAIA8AAJwEACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIYYCAgC1AwAhhwICALUDACGJAgEA_QIAIQoIAAC_BAAgDQAAvQQAIA8AAL4EACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAABhgICAAAAAYcCAgAAAAGJAgEAAAABBB0AAMQEADCNAgAAxQQAMI8CAADHBAAgkwIAAMgEADAABAMAANUEACAIAADyAwAgDQAAiAQAIA8AANYEACADBAAA0gQAIAkAAPMDACAOAADUBAAgAwUAAIcEACAKAADTBAAg_QEAAP8CACACEAAA0QQAIPYBAAD_AgAgAAfMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAABhgICAAAAAYcCAgAAAAGJAgEAAAABA8wBAQAAAAH2AQEAAAABiQIBAAAAAQIAAAABACAdAADYBAAgCMwBAQAAAAHQAUAAAAAB3wEBAAAAAfcBAgAAAAGBAgIAAAABggIBAAAAAYQCAAAAhAIChQIAAAD_AQIGzAEBAAAAAdABQAAAAAHRAUAAAAAB3wEBAAAAAfUBAAAA9QED9gEBAAAAAQXMAQEAAAAB0AFAAAAAAdEBQAAAAAHfAQEAAAAB9wECAAAAAQMAAAAuACAdAADYBAAgHgAA3wQAIAUAAAAuACAWAADfBAAgzAEBAP0CACH2AQEAgwMAIYkCAQD9AgAhA8wBAQD9AgAh9gEBAIMDACGJAgEA_QIAIQgFAACGBAAgzAEBAAAAAdABQAAAAAHRAUAAAAAB3wEBAAAAAfgBAQAAAAH5AQEAAAAB-gEBAAAAAQIAAACGAQAgHQAA4AQAIAMAAAAXACAdAADgBAAgHgAA5AQAIAoAAAAXACAFAACFBAAgFgAA5AQAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAId8BAQD9AgAh-AEBAP0CACH5AQEA_QIAIfoBAQD9AgAhCAUAAIUEACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHfAQEA_QIAIfgBAQD9AgAh-QEBAP0CACH6AQEA_QIAIQ0GAADrAwAgBwAA7AMAIAgAAO0DACALAADvAwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB6gEBAAAAAesBAQAAAAHsASAAAAAB7QEBAAAAAe4BAQAAAAHvAQEAAAABAgAAAMoBACAdAADlBAAgAwAAAM0BACAdAADlBAAgHgAA6QQAIA8AAADNAQAgBgAAkAMAIAcAAJEDACAIAACSAwAgCwAAlAMAIBYAAOkEACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIesBAQD9AgAh7AEgAI8DACHtAQEAgwMAIe4BAQCDAwAh7wEBAIMDACENBgAAkAMAIAcAAJEDACAIAACSAwAgCwAAlAMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAh6wEBAP0CACHsASAAjwMAIe0BAQCDAwAh7gEBAIMDACHvAQEAgwMAIQ0GAADrAwAgBwAA7AMAIAkAAO4DACALAADvAwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB6gEBAAAAAesBAQAAAAHsASAAAAAB7QEBAAAAAe4BAQAAAAHvAQEAAAABAgAAAMoBACAdAADqBAAgAwAAAM0BACAdAADqBAAgHgAA7gQAIA8AAADNAQAgBgAAkAMAIAcAAJEDACAJAACTAwAgCwAAlAMAIBYAAO4EACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIesBAQD9AgAh7AEgAI8DACHtAQEAgwMAIe4BAQCDAwAh7wEBAIMDACENBgAAkAMAIAcAAJEDACAJAACTAwAgCwAAlAMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAh6wEBAP0CACHsASAAjwMAIe0BAQCDAwAh7gEBAIMDACHvAQEAgwMAIQsDAAC8BAAgCAAAvwQAIA0AAL0EACDMAQEAAAAB0AFAAAAAAdEBQAAAAAHqAQEAAAABhgICAAAAAYcCAgAAAAGIAgEAAAABiQIBAAAAAQIAAAAFACAdAADvBAAgAwAAAAMAIB0AAO8EACAeAADzBAAgDQAAAAMAIAMAAJoEACAIAACdBAAgDQAAmwQAIBYAAPMEACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIYYCAgC1AwAhhwICALUDACGIAgEA_QIAIYkCAQD9AgAhCwMAAJoEACAIAACdBAAgDQAAmwQAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAhhgICALUDACGHAgIAtQMAIYgCAQD9AgAhiQIBAP0CACEHzAEBAAAAAc8BQAAAAAHQAUAAAAAB0QFAAAAAAecBAQAAAAHoAQEAAAAB6QEBAAAAAQzMAQEAAAAB0AFAAAAAAdEBQAAAAAHdAQEAAAAB3gEBAAAAAeABAQAAAAHhAQEAAAAB4gEBAAAAAeMBQAAAAAHkAUAAAAAB5QEBAAAAAeYBAQAAAAELAwAAvAQAIA0AAL0EACAPAAC-BAAgzAEBAAAAAdABQAAAAAHRAUAAAAAB6gEBAAAAAYYCAgAAAAGHAgIAAAABiAIBAAAAAYkCAQAAAAECAAAABQAgHQAA9gQAIAMAAAADACAdAAD2BAAgHgAA-gQAIA0AAAADACADAACaBAAgDQAAmwQAIA8AAJwEACAWAAD6BAAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh6gEBAP0CACGGAgIAtQMAIYcCAgC1AwAhiAIBAP0CACGJAgEA_QIAIQsDAACaBAAgDQAAmwQAIA8AAJwEACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIYYCAgC1AwAhhwICALUDACGIAgEA_QIAIYkCAQD9AgAhBcwBAQAAAAHQAUAAAAAB0QFAAAAAAfMBAQAAAAH3AQIAAAABCwMAALwEACAIAAC_BAAgDwAAvgQAIMwBAQAAAAHQAUAAAAAB0QFAAAAAAeoBAQAAAAGGAgIAAAABhwICAAAAAYgCAQAAAAGJAgEAAAABAgAAAAUAIB0AAPwEACANBgAA6wMAIAcAAOwDACAIAADtAwAgCQAA7gMAIMwBAQAAAAHQAUAAAAAB0QFAAAAAAeoBAQAAAAHrAQEAAAAB7AEgAAAAAe0BAQAAAAHuAQEAAAAB7wEBAAAAAQIAAADKAQAgHQAA_gQAIAMAAADNAQAgHQAA_gQAIB4AAIIFACAPAAAAzQEAIAYAAJADACAHAACRAwAgCAAAkgMAIAkAAJMDACAWAACCBQAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh6gEBAP0CACHrAQEA_QIAIewBIACPAwAh7QEBAIMDACHuAQEAgwMAIe8BAQCDAwAhDQYAAJADACAHAACRAwAgCAAAkgMAIAkAAJMDACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIesBAQD9AgAh7AEgAI8DACHtAQEAgwMAIe4BAQCDAwAh7wEBAIMDACEDAAAAAwAgHQAA_AQAIB4AAIUFACANAAAAAwAgAwAAmgQAIAgAAJ0EACAPAACcBAAgFgAAhQUAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAhhgICALUDACGHAgIAtQMAIYgCAQD9AgAhiQIBAP0CACELAwAAmgQAIAgAAJ0EACAPAACcBAAgzAEBAP0CACHQAUAA_gIAIdEBQAD-AgAh6gEBAP0CACGGAgIAtQMAIYcCAgC1AwAhiAIBAP0CACGJAgEA_QIAIQjMAQEAAAAB0AFAAAAAAd8BAQAAAAHzAQEAAAAB9wECAAAAAYECAgAAAAGEAgAAAIQCAoUCAAAA_wECCwQAAMIDACAJAACUBAAgzAEBAAAAAdABQAAAAAHfAQEAAAAB8wEBAAAAAfcBAgAAAAGBAgIAAAABggIBAAAAAYQCAAAAhAIChQIAAAD_AQICAAAACQAgHQAAhwUAIAMAAAAHACAdAACHBQAgHgAAiwUAIA0AAAAHACAEAAC4AwAgCQAAkwQAIBYAAIsFACDMAQEA_QIAIdABQAD-AgAh3wEBAP0CACHzAQEA_QIAIfcBAgC1AwAhgQICALUDACGCAgEA_QIAIYQCAAC2A4QCIoUCAACgA_8BIgsEAAC4AwAgCQAAkwQAIMwBAQD9AgAh0AFAAP4CACHfAQEA_QIAIfMBAQD9AgAh9wECALUDACGBAgIAtQMAIYICAQD9AgAhhAIAALYDhAIihQIAAKAD_wEiCMwBAQAAAAHQAUAAAAAB0QFAAAAAAfsBCAAAAAH8AQEAAAAB_QEBAAAAAf8BAAAA_wECgAIBAAAAAQ0HAADsAwAgCAAA7QMAIAkAAO4DACALAADvAwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB6gEBAAAAAesBAQAAAAHsASAAAAAB7QEBAAAAAe4BAQAAAAHvAQEAAAABAgAAAMoBACAdAACNBQAgAwAAAM0BACAdAACNBQAgHgAAkQUAIA8AAADNAQAgBwAAkQMAIAgAAJIDACAJAACTAwAgCwAAlAMAIBYAAJEFACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIesBAQD9AgAh7AEgAI8DACHtAQEAgwMAIe4BAQCDAwAh7wEBAIMDACENBwAAkQMAIAgAAJIDACAJAACTAwAgCwAAlAMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAh6wEBAP0CACHsASAAjwMAIe0BAQCDAwAh7gEBAIMDACHvAQEAgwMAIQ0GAADrAwAgCAAA7QMAIAkAAO4DACALAADvAwAgzAEBAAAAAdABQAAAAAHRAUAAAAAB6gEBAAAAAesBAQAAAAHsASAAAAAB7QEBAAAAAe4BAQAAAAHvAQEAAAABAgAAAMoBACAdAACSBQAgAwAAAM0BACAdAACSBQAgHgAAlgUAIA8AAADNAQAgBgAAkAMAIAgAAJIDACAJAACTAwAgCwAAlAMAIBYAAJYFACDMAQEA_QIAIdABQAD-AgAh0QFAAP4CACHqAQEA_QIAIesBAQD9AgAh7AEgAI8DACHtAQEAgwMAIe4BAQCDAwAh7wEBAIMDACENBgAAkAMAIAgAAJIDACAJAACTAwAgCwAAlAMAIMwBAQD9AgAh0AFAAP4CACHRAUAA_gIAIeoBAQD9AgAh6wEBAP0CACHsASAAjwMAIe0BAQCDAwAh7gEBAIMDACHvAQEAgwMAIQIMAA4QBgIFAwABCCgIDAANDQoDDycMAwQAAgkABA4jCQMFAAUMAAsNIQMGBg4GBxIHCBYICRgECxwJDAAKAQUABQEFAAUCBAACBQAFAgUABQoAAwQGHQAHHgAIHwALIAABDSIAAQQAAgMIKwANKQAPKgABECwAAAAAAwwAEyMAFCQAFQAAAAMMABMjABQkABUBAwABAQMAAQUMABojAB0kAB41ABs2ABwAAAAAAAUMABojAB0kAB41ABs2ABwCBAACCQAEAgQAAgkABAUMACMjACYkACc1ACQ2ACUAAAAAAAUMACMjACYkACc1ACQ2ACUCBQAFCgADAgUABQoAAwUMACwjAC8kADA1AC02AC4AAAAAAAUMACwjAC8kADA1AC02AC4BBQAFAQUABQMMADUjADYkADcAAAADDAA1IwA2JAA3AgQAAgUABQIEAAIFAAUFDAA8IwA_JABANQA9NgA-AAAAAAAFDAA8IwA_JABANQA9NgA-AQQAAgEEAAIDDABFIwBGJABHAAAAAwwARSMARiQARwAAAwwATCMATSQATgAAAAMMAEwjAE0kAE4BBQAFAQUABQMMAFMjAFQkAFUAAAADDABTIwBUJABVAQUABQEFAAUDDABaIwBbJABcAAAAAwwAWiMAWyQAXAAAAAMMAGIjAGMkAGQAAAADDABiIwBjJABkEQIBEi0BEzABFDEBFTIBFzQBGDYPGTcQGjkBGzsPHDwRHz0BID4BIT8PJUISJkMWJ0QCKEUCKUYCKkcCK0gCLEoCLUwPLk0XL08CMFEPMVIYMlMCM1QCNFUPN1gZOFkfOVoDOlsDO1wDPF0DPV4DPmADP2IPQGMgQWUDQmcPQ2ghRGkDRWoDRmsPR24iSG8oSXAJSnEJS3IJTHMJTXQJTnYJT3gPUHkpUXsJUn0PU34qVH8JVYABCVaBAQ9XhAErWIUBMVmHAQRaiAEEW4oBBFyLAQRdjAEEXo4BBF-QAQ9gkQEyYZMBBGKVAQ9jlgEzZJcBBGWYAQRmmQEPZ5wBNGidAThpngEIap8BCGugAQhsoQEIbaIBCG6kAQhvpgEPcKcBOXGpAQhyqwEPc6wBOnStAQh1rgEIdq8BD3eyATt4swFBebQBDHq1AQx7tgEMfLcBDH24AQx-ugEMf7wBD4ABvQFCgQG_AQyCAcEBD4MBwgFDhAHDAQyFAcQBDIYBxQEPhwHIAUSIAckBSIkBywEFigHMAQWLAc8BBYwB0AEFjQHRAQWOAdMBBY8B1QEPkAHWAUmRAdgBBZIB2gEPkwHbAUqUAdwBBZUB3QEFlgHeAQ-XAeEBS5gB4gFPmQHjAQaaAeQBBpsB5QEGnAHmAQadAecBBp4B6QEGnwHrAQ-gAewBUKEB7gEGogHwAQ-jAfEBUaQB8gEGpQHzAQamAfQBD6cB9wFSqAH4AVapAfkBB6oB-gEHqwH7AQesAfwBB60B_QEHrgH_AQevAYECD7ABggJXsQGEAgeyAYYCD7MBhwJYtAGIAge1AYkCB7YBigIPtwGNAlm4AY4CXbkBkAJeugGRAl67AZQCXrwBlQJevQGWAl6-AZgCXr8BmgIPwAGbAl_BAZ0CXsIBnwIPwwGgAmDEAaECXsUBogJexgGjAg_HAaYCYcgBpwJl"
+};
+async function decodeBase64AsWasm(wasmBase64) {
+  const { Buffer } = await import("buffer");
+  const wasmArray = Buffer.from(wasmBase64, "base64");
+  return new WebAssembly.Module(wasmArray);
+}
+config.compilerWasm = {
+  getRuntime: async () => await import("@prisma/client/runtime/query_compiler_fast_bg.postgresql.mjs"),
+  getQueryCompilerWasmModule: async () => {
+    const { wasm } = await import("@prisma/client/runtime/query_compiler_fast_bg.postgresql.wasm-base64.mjs");
+    return await decodeBase64AsWasm(wasm);
+  },
+  importName: "./query_compiler_fast_bg.js"
+};
+function getPrismaClientClass() {
+  return runtime.getPrismaClient(config);
+}
+
+// src/generated/internal/prismaNamespace.ts
+import * as runtime2 from "@prisma/client/runtime/client";
+var getExtensionContext = runtime2.Extensions.getExtensionContext;
+var NullTypes2 = {
+  DbNull: runtime2.NullTypes.DbNull,
+  JsonNull: runtime2.NullTypes.JsonNull,
+  AnyNull: runtime2.NullTypes.AnyNull
+};
+var TransactionIsolationLevel = runtime2.makeStrictEnum({
+  ReadUncommitted: "ReadUncommitted",
+  ReadCommitted: "ReadCommitted",
+  RepeatableRead: "RepeatableRead",
+  Serializable: "Serializable"
+});
+var defineExtension = runtime2.Extensions.defineExtension;
+
+// src/generated/enums.ts
+var PaymentStatus = {
+  PAID: "PAID",
+  UNPAID: "UNPAID",
+  CANCELLED: "CANCELLED"
+};
+var OrderStatus = {
+  PENDING: "PENDING",
+  CONFIRMED: "CONFIRMED",
+  PROCESSING: "PROCESSING",
+  SHIPPED: "SHIPPED",
+  DELIVERED: "DELIVERED",
+  CANCELLED: "CANCELLED"
+};
+
+// src/generated/client.ts
+globalThis["__dirname"] = path.dirname(fileURLToPath(import.meta.url));
+var PrismaClient = getPrismaClientClass();
+
+// src/lib/prisma.ts
+var connectionString = `${process.env.DATABASE_URL}`;
+var adapter = new PrismaPg({ connectionString });
+var prisma = new PrismaClient({ adapter });
+
+// src/module/medicine/medicine.service.ts
+var getMedicineById = async (id) => {
+  const result = await prisma.medicine.findUniqueOrThrow({
+    where: {
+      id
+    },
+    include: {
+      reviews: true
+    }
+  });
+  return result;
+};
+var getAllMedicine = async ({ search, price, category, page, limit, sortBy, sortOrder }) => {
+  const skip = (page - 1) * limit;
+  const priceNum = Number(price);
+  const andConditions = [];
+  if (search) {
+    andConditions.push({
+      name: {
+        contains: search,
+        mode: "insensitive"
+      }
+    });
+  }
+  if (priceNum) {
+    andConditions.push({
+      price: priceNum
+    });
+  }
+  if (category) {
+    andConditions.push({
+      categoryName: category
+    });
+  }
+  const result = await prisma.medicine.findMany({
+    take: limit,
+    skip,
+    where: {
+      AND: andConditions
+    },
+    orderBy: sortBy && sortOrder ? {
+      [sortBy]: sortOrder
+    } : { price: "asc" },
+    include: {
+      orders: true,
+      reviews: true
+    }
+  });
+  const total = await prisma.medicine.count({
+    // take : limit,
+    // skip,
+    where: {
+      AND: andConditions
+    }
+  });
+  return {
+    data: result,
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    }
+  };
+};
+var medicineService = {
+  getMedicineById,
+  getAllMedicine
+};
+
+// src/module/medicine/medicine.controller.ts
+var getMedicineById2 = async (req, res) => {
+  try {
+    const result = await medicineService.getMedicineById(req.params.id);
+    res.status(400).json(result);
+  } catch (error) {
+    res.status(404).json(error);
+  }
+};
+var getAllMedicine2 = async (req, res) => {
+  try {
+    const { search } = req.query;
+    const searchString = typeof search === "string" ? search : void 0;
+    const { price } = req.query;
+    const priceString = typeof price === "string" ? price : void 0;
+    const { category } = req.query;
+    const categoryString = typeof category === "string" ? category : void 0;
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 6;
+    const sortBy = req.query.sortBy ?? "price";
+    const sortOrder = req.query.sortOrder ?? "asc";
+    const result = await medicineService.getAllMedicine({ search: searchString, price: priceString, category: categoryString, page, limit, sortBy, sortOrder });
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(404).json(error);
+  }
+};
+var medicineController = {
+  getMedicineById: getMedicineById2,
+  getAllMedicine: getAllMedicine2
+};
+
+// src/module/medicine/medicine.route.ts
+var router = express.Router();
+router.get("/", medicineController.getAllMedicine);
+router.get("/:id", medicineController.getMedicineById);
+var medicineRouter = router;
+
+// src/module/category/category.route.ts
+import express2 from "express";
+
+// src/module/category/category.service.ts
+var createCategory = async (data) => {
+  const result = await prisma.category.create({
+    data
+  });
+  return result;
+};
+var getSingleCategory = async (categoryName) => {
+  const result = await prisma.category.findUnique({
+    where: {
+      categoryName
+    },
+    include: {
+      medicines: {
+        select: {
+          name: true,
+          price: true
+        }
+      }
+    }
+  });
+  return result;
+};
+var getAllCategory = async () => {
+  const result = await prisma.category.findMany();
+  return result;
+};
+var categoryService = {
+  createCategory,
+  getSingleCategory,
+  getAllCategory
+};
+
+// src/module/category/category.controller.ts
+var createCategory2 = async (req, res) => {
+  try {
+    const result = await categoryService.createCategory(req.body);
+    res.status(201).json(result);
+  } catch (error) {
+    res.send(error);
+  }
+};
+var getCategory = async (req, res) => {
+  try {
+    const { categoryName } = req.params;
+    const result = await categoryService.getSingleCategory(categoryName);
+    res.status(500).json(result);
+  } catch (error) {
+    console.log("Category is not found");
+    res.status(404).json(error);
+  }
+};
+var getAllCategory2 = async (req, res) => {
+  try {
+    const result = await categoryService.getAllCategory();
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json(error);
+  }
+};
+var categoryController = {
+  createCategory: createCategory2,
+  getCategory,
+  getAllCategory: getAllCategory2
+};
+
+// src/lib/auth.ts
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import nodemailer from "nodemailer";
+var transporter = nodemailer.createTransport({
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false,
+  auth: {
+    user: process.env.APP_USER,
+    pass: process.env.APP_PASS
+  }
+});
+var auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "postgresql"
+  }),
+  trustedOrigins: [
+    "http://localhost:3000",
+    process.env.APP_URL
+  ],
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        defaultValue: "CUSTOMER",
+        required: false
+      },
+      userStatus: {
+        type: "string",
+        defaultValue: "APPROVED" /* APPROVED */,
+        required: false
+      },
+      needPasswordChange: {
+        type: "boolean",
+        defaultValue: false,
+        required: false
+      },
+      isDeleted: {
+        type: "boolean",
+        defaultValue: false,
+        required: false
+      },
+      deletedAt: {
+        type: "date",
+        defaultValue: null,
+        required: false
+      }
+    }
+  },
+  emailAndPassword: {
+    enabled: true,
+    autoSignIn: false,
+    requireEmailVerification: true
+  },
+  emailVerification: {
+    sendOnSignUp: false,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url, token }, request) => {
+      try {
+        const verificationUrl = `${process.env.APP_URL}/verify-email?token=${token}`;
+        const info = await transporter.sendMail({
+          from: '"fgg" <u1904067@student.cuet.ac.bd>',
+          to: user.email,
+          subject: "Email verification for Medi Store",
+          text: "Hello world?",
+          html: `<!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Email Verification</title>
+      </head>
+      <body style="margin:0; padding:0; background-color:#f4f6f8; font-family: Arial, Helvetica, sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f6f8; padding:20px;">
+          <tr>
+            <td align="center">
+              <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff; border-radius:8px; overflow:hidden;">
+                
+                <!-- Header -->
+                <tr>
+                  <td style="background-color:#2f80ed; padding:20px; text-align:center;">
+                    <h1 style="margin:0; color:#ffffff; font-size:24px;">Medi Store</h1>
+                  </td>
+                </tr>
+
+                <!-- Body -->
+                <tr>
+                  <td style="padding:30px; color:#333333;">
+                    <h2 style="margin-top:0;">Verify your email address</h2>
+                    <p style="font-size:15px; line-height:1.6;">
+                      Thanks for signing up with <strong>Medi Store</strong>.
+                      Please confirm your email address by clicking the button below.
+                    </p>
+
+                    <div style="text-align:center; margin:30px 0;">
+                      <a href="${verificationUrl}"
+                        style="background-color:#2f80ed; color:#ffffff; text-decoration:none;
+                                padding:12px 24px; border-radius:5px; font-size:16px; display:inline-block;">
+                        Verify Email
+                      </a>
+                    </div>
+
+                    <p style="font-size:14px; line-height:1.6; color:#555555;">
+                      If the button doesn\u2019t work, copy and paste this link into your browser:
+                    </p>
+                    <p style="word-break:break-all; font-size:13px; color:#2f80ed;">
+                      ${verificationUrl}
+                    </p>
+
+                    <p style="font-size:14px; color:#777777;">
+                      If you didn\u2019t create an account, you can safely ignore this email.
+                    </p>
+                  </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                  <td style="background-color:#f0f0f0; padding:15px; text-align:center; font-size:12px; color:#888888;">
+                    \xA9 2026 Medi Store. All rights reserved.
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+                        `
+        });
+        console.log("Message sent:", info.messageId);
+      } catch (error) {
+        console.log("An Error Occur to send Email", error);
+        throw error;
+      }
+    }
+  },
+  socialProviders: {
+    google: {
+      prompt: "select_account consent",
+      accessType: "offline",
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET
+    }
+  }
+});
+
+// src/middlewares/auth.ts
+var auth2 = (...roles) => {
+  return async (req, res, next) => {
+    const session = await auth.api.getSession({
+      headers: {
+        cookie: req.headers.cookie || ""
+      }
+    });
+    const allUser = await prisma.user.findMany({
+      where: {
+        emailVerified: false,
+        role: "CUSTOMER" /* CUSTOMER */
+      }
+    });
+    if (allUser.length) {
+      await prisma.user.updateMany({
+        where: {
+          emailVerified: false,
+          role: "CUSTOMER" /* CUSTOMER */
+        },
+        data: {
+          emailVerified: true
+        }
+      });
+    }
+    if (!session) {
+      return res.status(401).json({
+        success: false,
+        message: `You are not Authorized!!`
+      });
+    }
+    if (!session.user.emailVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Your Email is not Verified. Please Verify your email."
+      });
+    }
+    req.user = {
+      id: session.user.id,
+      name: session.user.name,
+      email: session.user.email,
+      role: session.user.role,
+      emailVerified: session.user.emailVerified
+    };
+    if (roles.length && !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden. You don't have permission to this resources."
+      });
+    }
+    next();
+  };
+};
+
+// src/module/category/category.route.ts
+var router2 = express2.Router();
+router2.get("/", categoryController.getAllCategory);
+router2.get("/:categoryName", categoryController.getCategory);
+router2.post("/", auth2("ADMIN" /* ADMIN */), categoryController.createCategory);
+var categoryRoute = router2;
+
+// src/app.ts
+import { toNodeHandler } from "better-auth/node";
+import cors from "cors";
+
+// src/module/seller/seller.route.ts
+import express3 from "express";
+
+// src/module/seller/seller.service.ts
+var createMedicine = async (payload) => {
+  const category = await prisma.category.findUniqueOrThrow({
+    where: {
+      categoryName: payload.categoryName
+    }
+  });
+  const result = await prisma.medicine.create({
+    data: {
+      ...payload,
+      categoryId: category.id
+    }
+  });
+  return result;
+};
+var updateMedicine = async (payload, id) => {
+  await prisma.medicine.findUniqueOrThrow({
+    where: {
+      id
+    }
+  });
+  const result = await prisma.medicine.update({
+    where: {
+      id
+    },
+    data: {
+      name: payload.name,
+      price: payload.price,
+      stock: payload.stock
+    }
+  });
+  return result;
+};
+var deleteMedicine = async (id) => {
+  await prisma.medicine.findUniqueOrThrow({
+    where: {
+      id
+    }
+  });
+  try {
+    const result = await prisma.medicine.delete({
+      where: {
+        id
+      }
+    });
+    return result;
+  } catch (error) {
+    throw new Error("Medicine is not Exists!");
+  }
+};
+var getAllOrder = async () => {
+  const result = await prisma.order.findMany();
+  return result;
+};
+var updateStatus = async (payload, id) => {
+  await prisma.order.findUniqueOrThrow({
+    where: {
+      id
+    }
+  });
+  const result = await prisma.order.update({
+    where: {
+      id
+    },
+    data: {
+      status: payload.status
+    }
+  });
+  return result;
+};
+var sellerServices = {
+  createMedicine,
+  updateMedicine,
+  deleteMedicine,
+  getAllOrder,
+  updateStatus
+};
+
+// src/module/seller/seller.controller.ts
+var createMedicine2 = async (req, res) => {
+  try {
+    const result = await sellerServices.createMedicine(req.body);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(404).json(error.message);
+  }
+};
+var updateMedicine2 = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await sellerServices.updateMedicine(req.body, id);
+    res.status(200).json(result);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json(error);
+  }
+};
+var deleteMedicine2 = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await sellerServices.deleteMedicine(id);
+    res.status(200).json(result);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json(error);
+  }
+};
+var getAllOrder2 = async (req, res) => {
+  try {
+    const result = await sellerServices.getAllOrder();
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.messaage
+    });
+  }
+};
+var updateStatus2 = async (req, res) => {
+  try {
+    const id = req.params.id;
+    const result = await sellerServices.updateStatus(req.body, id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var sellerController = {
+  createMedicine: createMedicine2,
+  updateMedicine: updateMedicine2,
+  deleteMedicine: deleteMedicine2,
+  getAllOrder: getAllOrder2,
+  updateStatus: updateStatus2
+};
+
+// src/module/seller/seller.route.ts
+var router3 = express3.Router();
+router3.post("/medicines", auth2("SELLER" /* SELLER */, "ADMIN" /* ADMIN */), sellerController.createMedicine);
+router3.put("/medicines/:id", auth2("SELLER" /* SELLER */, "ADMIN" /* ADMIN */), sellerController.updateMedicine);
+router3.delete("/medicines/:id", auth2("SELLER" /* SELLER */, "ADMIN" /* ADMIN */), sellerController.deleteMedicine);
+router3.get("/orders", auth2("SELLER" /* SELLER */, "ADMIN" /* ADMIN */), sellerController.getAllOrder);
+router3.patch("/orders/:id", auth2("SELLER" /* SELLER */, "ADMIN" /* ADMIN */), sellerController.updateStatus);
+var sellerRouter = router3;
+
+// src/module/orders/orders.route.ts
+import express4 from "express";
+
+// src/config/stripe.config.ts
+import Stripe from "stripe";
+var stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+
+// src/module/orders/orders.service.ts
+import { v7 as uuidv7 } from "uuid";
+var createOrder = async (payload, userId) => {
+  const medicineExists = await prisma.medicine.findUnique({
+    where: {
+      id: payload.medicineId
+    }
+  });
+  if (!medicineExists) {
+    throw new Error("Medicine is not Found! Try again later");
+  }
+  if (medicineExists?.stock < payload.quantity) {
+    throw new Error("Insufficient medicine stock!");
+  }
+  const medicine = await prisma.medicine.update({
+    where: {
+      id: payload.medicineId
+    },
+    data: {
+      stock: {
+        decrement: payload.quantity
+      }
+    }
+  });
+  const result = await prisma.$transaction(async (tx) => {
+    const transactionId = String(uuidv7());
+    const orderData = await prisma.order.create({
+      data: {
+        userId,
+        medicineId: payload.medicineId,
+        orderStatus: OrderStatus.PENDING,
+        quantity: payload.quantity,
+        totalAmount: (medicine?.price ?? 0) * payload.quantity,
+        addressId: payload.addressId
+      }
+    });
+    const paymentData = await tx.payment.create({
+      data: {
+        amount: (medicine?.price ?? 0) * payload.quantity,
+        transactionId,
+        orderId: orderData.id,
+        userId
+      }
+    });
+    const session = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      mode: "payment",
+      line_items: [
+        {
+          price_data: {
+            currency: "bdt",
+            product_data: {
+              name: `Payment for Medicine ${medicine?.name}`
+            },
+            unit_amount: Math.round((medicine?.price ?? 0) * payload.quantity * 100)
+            // amount in cents
+          },
+          quantity: 1
+        }
+      ],
+      metadata: {
+        orderId: orderData.id,
+        paymentId: paymentData.id
+      },
+      success_url: `${process.env.APP_URL}/dashboard/payment/payment-success?order_id=${orderData.id}&payment_id=${paymentData.id}`,
+      cancel_url: `${process.env.APP_URL}/dashboard/dashboard?error=payment_canceled`
+    });
+    return {
+      orderData,
+      paymentData,
+      paymentUrl: session.url
+    };
+  });
+  return {
+    order: result.orderData,
+    payment: result.paymentData,
+    paymentUrl: result.paymentUrl
+  };
+};
+var getAllOrder3 = async (id, page, limit) => {
+  console.log(id);
+  const data = await prisma.order.findMany({
+    take: limit,
+    skip: (page - 1) * limit,
+    where: {
+      userId: id
+    }
+  });
+  const total = await prisma.order.count({
+    where: {
+      userId: id
+    }
+  });
+  console.log(data);
+  return { data, total, page, limit, totalPage: Math.ceil(total / limit) };
+};
+var getSingleOrder = async (id) => {
+  const result = await prisma.order.findMany({
+    where: {
+      id
+    }
+  });
+  return result;
+};
+var orderService = {
+  createOrder,
+  getAllOrder: getAllOrder3,
+  getSingleOrder
+};
+
+// src/module/orders/orders.controller.ts
+var createOrder2 = async (req, res) => {
+  try {
+    const result = await orderService.createOrder(req.body, req.user?.id);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(404).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getAllOrder4 = async (req, res) => {
+  try {
+    const id = req.user?.id;
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 5;
+    const result = await orderService.getAllOrder(id, page, limit);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getSingleOrder2 = async (req, res) => {
+  try {
+    const id = req.params.id;
+    const result = await orderService.getSingleOrder(id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var orderController = {
+  createOrder: createOrder2,
+  getAllOrder: getAllOrder4,
+  getSingleOrder: getSingleOrder2
+};
+
+// src/module/orders/orders.route.ts
+var route = express4.Router();
+route.post("/", auth2("CUSTOMER" /* CUSTOMER */), orderController.createOrder);
+route.get("/", auth2("CUSTOMER" /* CUSTOMER */, "SELLER" /* SELLER */, "ADMIN" /* ADMIN */), orderController.getAllOrder);
+route.get("/:id", orderController.getSingleOrder);
+var orderRoute = route;
+
+// src/module/admin/admin.route.ts
+import express5 from "express";
+
+// src/module/admin/admin.service.ts
+var getAllUser = async (page, limit) => {
+  const data = await prisma.user.findMany({
+    take: limit,
+    skip: (page - 1) * limit
+  });
+  const totalUser = await prisma.user.count();
+  return { data, page, limit, totalUser, totalPage: Math.ceil(totalUser / limit) };
+};
+var updateUserStatus = async (payload, id) => {
+  await prisma.user.findUniqueOrThrow({
+    where: {
+      id
+    }
+  });
+  const result = await prisma.user.update({
+    where: {
+      id
+    },
+    data: {
+      userStatus: payload.userStatus
+    }
+  });
+  return result;
+};
+var getStats = async () => {
+  return await prisma.$transaction(async (tx) => {
+    const [totalUser, totalCustomer, totalSeller, totalOrder, totalOrderAmount, totalMedicine, totalCategory] = await Promise.all([
+      await prisma.user.count(),
+      await prisma.user.count({ where: { role: "CUSTOMER" /* CUSTOMER */ } }),
+      await prisma.user.count({ where: { role: "SELLER" /* SELLER */ } }),
+      await prisma.order.count(),
+      await prisma.order.aggregate({ _sum: { totalAmount: true } }),
+      await prisma.medicine.count(),
+      await prisma.category.count()
+    ]);
+    return {
+      totalUser,
+      totalCustomer,
+      totalSeller,
+      totalOrder,
+      totalOrderAmount: totalOrderAmount._sum.totalAmount,
+      totalMedicine,
+      totalCategory
+    };
+  });
+};
+var adminService = {
+  getAllUser,
+  updateUserStatus,
+  getStats
+};
+
+// src/module/admin/admin.controller.ts
+var getAllUser2 = async (req, res) => {
+  try {
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 5;
+    const result = await adminService.getAllUser(page, limit);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var updateUserStatus2 = async (req, res) => {
+  try {
+    const id = req.params.id;
+    const result = await adminService.updateUserStatus(req.body, id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getStats2 = async (req, res) => {
+  try {
+    const result = await adminService.getStats();
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var adminController = {
+  getAllUser: getAllUser2,
+  updateUserStatus: updateUserStatus2,
+  getStats: getStats2
+};
+
+// src/module/admin/admin.route.ts
+var router4 = express5.Router();
+router4.get("/users", auth2("ADMIN" /* ADMIN */), adminController.getAllUser);
+router4.get("/stats", auth2("ADMIN" /* ADMIN */, "SELLER" /* SELLER */), adminController.getStats);
+router4.patch("/users/:id", auth2("ADMIN" /* ADMIN */), adminController.updateUserStatus);
+var adminRoute = router4;
+
+// src/module/customer/customer.route.ts
+import express6 from "express";
+
+// src/module/customer/customer.service.ts
+var getMyProfile = async (id) => {
+  const res = await prisma.user.findUniqueOrThrow({
+    where: {
+      id
+    }
+  });
+  return res;
+};
+var getMyOrder = async (id) => {
+  const res = await prisma.order.findMany({
+    where: {
+      userId: id
+    }
+  });
+  return res;
+};
+var editMyProfile = async (payload, userId) => {
+  const res = await prisma.user.update({
+    where: {
+      id: userId
+    },
+    data: {
+      name: payload.name,
+      email: payload.email
+    }
+  });
+  return res;
+};
+var getSingleOrder3 = async (id) => {
+  const res = await prisma.order.findUniqueOrThrow({
+    where: {
+      id
+    }
+  });
+  return res;
+};
+var addShippingAddress = async (payload, userId) => {
+  const user = await prisma.address.update({
+    where: {
+      userId
+    },
+    data: {
+      city: payload.city
+    }
+  });
+  return user;
+};
+var AddItemToCard = async (payload, userId) => {
+  const res = await prisma.cart.upsert({
+    where: {
+      userId_medicineId: {
+        userId,
+        medicineId: payload.medicineId
+      }
+    },
+    update: {
+      quantity: {
+        increment: 1
+      }
+    },
+    create: {
+      userId,
+      medicineId: payload.medicineId
+    }
+  });
+  return res;
+};
+var getMyCartItem = async (userId) => {
+  const cartItem = await prisma.cart.findMany({
+    where: {
+      userId
+    }
+  });
+  return cartItem;
+};
+var getMySingleCartItem = async (id) => {
+  const cartItem = await prisma.cart.findUnique({
+    where: {
+      id
+    }
+  });
+  return cartItem;
+};
+var DecrementCartItem = async (payload, userId) => {
+  const checkItem = await prisma.cart.findUnique({
+    where: {
+      userId_medicineId: {
+        userId,
+        medicineId: payload.medicineId
+      }
+    }
+  });
+  if (checkItem?.quantity === 0 || checkItem?.quantity === null) {
+    throw new Error("Quantity Cannot be Negative");
+  }
+  const res = await prisma.cart.upsert({
+    where: {
+      userId_medicineId: {
+        userId,
+        medicineId: payload.medicineId
+      }
+    },
+    update: {
+      quantity: {
+        decrement: 1
+      }
+    },
+    create: {
+      userId,
+      medicineId: payload.medicineId
+    }
+  });
+  return res;
+};
+var deleteCartItem = async (id) => {
+  const res = await prisma.cart.delete({
+    where: {
+      id
+    }
+  });
+  return res;
+};
+var createAddress = async (payload, userId) => {
+  const res = await prisma.address.upsert({
+    where: {
+      userId
+    },
+    update: {
+      ...payload,
+      userId
+    },
+    create: {
+      ...payload,
+      userId
+    }
+  });
+  return res;
+};
+var getMyAddress = async (userId) => {
+  const res = await prisma.address.findUniqueOrThrow({
+    where: {
+      userId
+    }
+  });
+  return res;
+};
+var createReview = async (payload, userId) => {
+  const res = await prisma.review.create({
+    data: {
+      ...payload,
+      userId
+    }
+  });
+  return res;
+};
+var getReview = async (userId) => {
+  const res = await prisma.review.findMany({
+    where: {
+      userId
+    }
+  });
+  return res;
+};
+var getSingleMedicineReview = async (medicineId) => {
+  const res = await prisma.review.findMany({
+    where: {
+      medicineId
+    }
+  });
+  return res;
+};
+var customerService = {
+  getMyProfile,
+  getMyOrder,
+  editMyProfile,
+  getSingleOrder: getSingleOrder3,
+  addShippingAddress,
+  AddItemToCard,
+  getMyCartItem,
+  getMySingleCartItem,
+  DecrementCartItem,
+  deleteCartItem,
+  createAddress,
+  getMyAddress,
+  createReview,
+  getReview,
+  getSingleMedicineReview
+};
+
+// src/module/customer/customer.controller.ts
+var getMyProfile2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const { id } = req.user;
+    const result = await customerService.getMyProfile(id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getMyOrder2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const { id } = req.user;
+    const result = await customerService.getMyOrder(id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var editMyProfile2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.editMyProfile(req.body, userId);
+    console.log(result);
+    res.status(200).json({ result });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getSingleOrder4 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const id = req.params.id;
+    const result = await customerService.getSingleOrder(id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var addShippingAddress2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.addShippingAddress(req.body, userId);
+    res.status(200).json({ result });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var AddItemToCard2 = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      res.status(404).json({
+        message: false,
+        error: "Please Login to Add Item in your Cart"
+      });
+    }
+    const userId = req.user?.id;
+    const result = await customerService.AddItemToCard(req.body, userId);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var DecrementCartItem2 = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      res.status(404).json({
+        message: false,
+        error: "Please Login to Add Item in your Cart"
+      });
+    }
+    const userId = req.user?.id;
+    const result = await customerService.DecrementCartItem(req.body, userId);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getMyCartItem2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.getMyCartItem(userId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getMySingleCartItem2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const { id } = req.params;
+    const result = await customerService.getMySingleCartItem(id);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var deleteCartItem2 = async (req, res) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      res.status(404).json({
+        message: false,
+        error: "Please Login to Add Item in your Cart"
+      });
+    }
+    const id = await req.params.id;
+    const result = await customerService.deleteCartItem(id);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var createAddress2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.createAddress(req.body, userId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getMyAddress2 = async (req, res) => {
+  try {
+    console.log("hi");
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.getMyAddress(userId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var createReview2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Unauthorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.createReview(req.body, userId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getReview2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const userId = req.user.id;
+    const result = await customerService.getReview(userId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var getSingleMedicineReview2 = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(404).json({
+        success: false,
+        message: "You are not Authorized"
+      });
+    }
+    const { medicineId } = req.params;
+    console.log(medicineId);
+    const result = await customerService.getSingleMedicineReview(medicineId);
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+var customerController = {
+  getMyProfile: getMyProfile2,
+  getMyOrder: getMyOrder2,
+  editMyProfile: editMyProfile2,
+  getSingleOrder: getSingleOrder4,
+  addShippingAddress: addShippingAddress2,
+  AddItemToCard: AddItemToCard2,
+  getMyCartItem: getMyCartItem2,
+  getMySingleCartItem: getMySingleCartItem2,
+  DecrementCartItem: DecrementCartItem2,
+  deleteCartItem: deleteCartItem2,
+  createAddress: createAddress2,
+  getMyAddress: getMyAddress2,
+  createReview: createReview2,
+  getReview: getReview2,
+  getSingleMedicineReview: getSingleMedicineReview2
+};
+
+// src/module/customer/customer.route.ts
+var router5 = express6.Router();
+router5.get("/me", auth2("CUSTOMER" /* CUSTOMER */), customerController.getMyProfile);
+router5.get("/orders", auth2("CUSTOMER" /* CUSTOMER */), customerController.getMyOrder);
+router5.get("/orders/:id", auth2("CUSTOMER" /* CUSTOMER */), customerController.getSingleOrder);
+router5.post("/cart", auth2("CUSTOMER" /* CUSTOMER */), customerController.AddItemToCard);
+router5.post("/decrement", auth2("CUSTOMER" /* CUSTOMER */), customerController.DecrementCartItem);
+router5.get("/cart", auth2("CUSTOMER" /* CUSTOMER */), customerController.getMyCartItem);
+router5.get("/cart/:id", auth2("CUSTOMER" /* CUSTOMER */), customerController.getMySingleCartItem);
+router5.put("/profile", auth2("CUSTOMER" /* CUSTOMER */), customerController.editMyProfile);
+router5.put("/checkout", auth2("CUSTOMER" /* CUSTOMER */), customerController.addShippingAddress);
+router5.delete("/:id", auth2("CUSTOMER" /* CUSTOMER */), customerController.deleteCartItem);
+router5.post("/address", auth2("CUSTOMER" /* CUSTOMER */), customerController.createAddress);
+router5.post("/review", auth2("CUSTOMER" /* CUSTOMER */), customerController.createReview);
+router5.get("/review", auth2("CUSTOMER" /* CUSTOMER */, "ADMIN" /* ADMIN */, "SELLER" /* SELLER */), customerController.getReview);
+router5.get("/review/:medicineId", auth2("CUSTOMER" /* CUSTOMER */, "ADMIN" /* ADMIN */, "SELLER" /* SELLER */), customerController.getSingleMedicineReview);
+router5.get("/my-address", auth2("CUSTOMER" /* CUSTOMER */), customerController.getMyAddress);
+var customerRouter = router5;
+
+// src/app.ts
+import cookieParser from "cookie-parser";
+
+// src/module/payment/payment.route.ts
+import { Router } from "express";
+var router6 = Router();
+var payment_route_default = router6;
+
+// src/module/payment/payment.service.ts
+var handlerStripeWebhookEvent = async (event) => {
+  const existingPayment = await prisma.payment.findFirst({
+    where: {
+      stripeEventId: event.id
+    }
+  });
+  if (existingPayment) {
+    return { message: `Event ${event.id} already processed` };
+  }
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const session = event.data.object;
+      const orderId = session.metadata?.orderId;
+      const paymentId = session.metadata?.paymentId;
+      if (!orderId || !paymentId) {
+        console.error("Missing orderId or paymentId in session metadata");
+        return { message: "Missing orderId or paymentId in session metadata" };
+      }
+      const order = await prisma.order.findUnique({
+        where: {
+          id: orderId
+        }
+      });
+      if (!order) {
+        console.error(`Order with ID ${orderId} not found`);
+        return { message: `Order with ID ${orderId} not found` };
+      }
+      await prisma.$transaction(async (tx) => {
+        await tx.payment.update({
+          where: {
+            id: paymentId
+          },
+          data: {
+            status: session.payment_status === "paid" ? PaymentStatus.PAID : PaymentStatus.UNPAID,
+            stripeEventId: event.id
+          }
+        });
+        await tx.order.update({
+          where: {
+            id: orderId
+          },
+          data: {
+            paymentStatus: session.payment_status === "paid" ? PaymentStatus.PAID : PaymentStatus.UNPAID,
+            orderStatus: OrderStatus.CONFIRMED
+          }
+        });
+      });
+      console.log(`Processed checkout.session.completed for appointment ${orderId} and payment ${paymentId}`);
+      break;
+    }
+    case "checkout.session.expired": {
+      const session = event.data.object;
+      console.log(`Checkout session ${session.id} expired. Marking associated payment as failed.`);
+      break;
+    }
+    case "payment_intent.payment_failed": {
+      const session = event.data.object;
+      console.log(`Payment intent ${session.id} failed. Marking associated payment as failed.`);
+      break;
+    }
+    default:
+      return { message: `Unhandled event type: ${event.type}` };
+  }
+};
+var PaymentService = {
+  handlerStripeWebhookEvent
+};
+
+// src/module/payment/payment.controller.ts
+var handleStripeWebhookEvent = async (req, res) => {
+  const signature = req.headers["stripe-signature"];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!signature || !webhookSecret) {
+    console.error("Missing Stripe signature or webhook secret");
+    return res.status(400).json({ message: "Missing Stripe signature or webhook secret" });
+  }
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
+  } catch (error) {
+    console.error("Error processing Stripe webhook:", error);
+    return res.status(500).json({ message: "Error processing Stripe webhook" });
+  }
+  try {
+    const result = await PaymentService.handlerStripeWebhookEvent(event);
+    res.status(200).json({
+      success: true,
+      message: result?.message || "Stripe webhook event processed successfully"
+    });
+  } catch (error) {
+    console.error("Error handling Stripe webhook event:", error);
+    return res.status(500).json({
+      message: "Error handling Stripe webhook event"
+    });
+  }
+};
+var PaymentController = {
+  handleStripeWebhookEvent
+};
+
+// src/app.ts
+var app = express7();
+app.use(cookieParser());
+app.use(cors({
+  origin: process.env.APP_URL || "http://localhost:3000",
+  credentials: true
+}));
+app.use(express7.urlencoded({ extended: true }));
+app.all("/api/auth/*splat", toNodeHandler(auth));
+app.use("/api/payment", payment_route_default);
+app.post("/webhook", express7.raw({ type: "application/json" }), PaymentController.handleStripeWebhookEvent);
+app.use(express7.json());
+app.use("/api/customer", customerRouter);
+app.use("/api/categories", categoryRoute);
+app.use("/api/medicines", medicineRouter);
+app.use("/api/seller", sellerRouter);
+app.use("/api/orders", orderRoute);
+app.use("/api/admin", adminRoute);
+app.get("/", (req, res) => {
+  res.send("Hello World !!");
+});
+var app_default = app;
+
+// src/server.ts
+var PORT = process.env.PORT || 5e3;
+async function main() {
+  try {
+    await prisma.$connect();
+    console.log("Database connection successfully");
+    app_default.listen(PORT, () => {
+      console.log(`Server is running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.log("error => ", error);
+    await prisma.$disconnect();
+    process.exit(1);
+  }
+}
+main();
+//! better auth
+//! better auth main handler
+//! customer
+//! medicine
+//! seller
+//! orders
+//! admin
